@@ -141,10 +141,4 @@ a {
 
 .steps h2 {
   font-size: 1.1rem;
-  margin-bottom: 0.4rem;
-}
-
-.steps p {
-  margin: 0;
-  color: var(--color-text-muted);
 }

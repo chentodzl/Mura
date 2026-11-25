@@ -9,6 +9,9 @@ describe('App', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: /practise with a friend/i }),
     ).toBeInTheDocument()
+    expect(
+      screen.getByText('Murora listens as you play and shows you what to improve.'),
+    ).toBeInTheDocument()
   })
 
   it('lists the three practice steps in order', () => {

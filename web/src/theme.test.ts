@@ -53,7 +53,7 @@ describe('theme colours', () => {
 
   it('keeps text readable on the pale red cards', () => {
     expect(
-      contrastRatio(colours['color-text-muted'], colours['color-accent-soft']),
+      contrastRatio(colours['color-text'], colours['color-accent-soft']),
     ).toBeGreaterThanOrEqual(4.5)
   })
 

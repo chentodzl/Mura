@@ -1,17 +1,4 @@
-const steps = [
-  {
-    title: '1. Bring in your music',
-    text: 'Open a MusicXML file. PDFs and photos come later.',
-  },
-  {
-    title: '2. Play along',
-    text: 'The metronome counts you in while Murora listens.',
-  },
-  {
-    title: '3. See what to fix',
-    text: 'Wrong notes, sharp or flat, rushing or dragging.',
-  },
-]
+const steps = ['1. Bring in your music', '2. Play along', '3. See what to fix']
 
 function App() {
   return (
@@ -26,7 +13,7 @@ function App() {
           <h1>
             Practise with a friend <span>who listens.</span>
           </h1>
-          <p>Murora listens as you play and shows you what to work on.</p>
+          <p>Murora listens as you play and shows you what to improve.</p>
           <button type="button" className="button" disabled>
             Open sheet music (coming soon)
           </button>
@@ -34,9 +21,8 @@ function App() {
 
         <ol className="steps">
           {steps.map((step) => (
-            <li key={step.title}>
-              <h2>{step.title}</h2>
-              <p>{step.text}</p>
+            <li key={step}>
+              <h2>{step}</h2>
             </li>
           ))}
         </ol>
