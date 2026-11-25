@@ -85,7 +85,7 @@ a {
   color: var(--color-accent);
 }
 
-.hero p {
+.tagline {
   color: var(--color-text-muted);
   font-size: 1.15rem;
   margin: 1rem 0 2rem;
@@ -141,4 +141,56 @@ a {
 
 .steps h2 {
   font-size: 1.1rem;
+}
+
+/* Opening a file */
+.file-hint {
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  margin: 0.6rem 0 0;
+}
+
+.file-error {
+  color: var(--color-wrong);
+  font-weight: 600;
+  margin: 0.8rem 0 0;
+}
+
+/* Sheet music */
+.app-main--wide {
+  max-width: 72rem;
+  padding-top: 1.5rem;
+}
+
+.sheet-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.file-name {
+  font-size: 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+.sheet {
+  margin-top: 1.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  overflow-x: auto;
+}
+
+.sheet-status {
+  padding: 1rem;
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.sheet-error {
+  color: var(--color-wrong);
+  font-weight: 600;
 }

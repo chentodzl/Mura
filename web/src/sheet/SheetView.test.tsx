@@ -1,0 +1,41 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { FakeOpenSheetMusicDisplay, osmdMock } from '../test/mockOsmd'
+import { SheetView } from './SheetView'
+
+vi.mock('opensheetmusicdisplay', () => ({
+  OpenSheetMusicDisplay: FakeOpenSheetMusicDisplay,
+}))
+
+const file = new File(['<score-partwise/>'], 'scale.musicxml')
+
+describe('SheetView', () => {
+  beforeEach(() => {
+    osmdMock.reset()
+  })
+
+  it('shows loading, then loads and draws the file', async () => {
+    render(<SheetView file={file} />)
+    expect(screen.getByText('Loading sheet music…')).toBeInTheDocument()
+
+    await waitFor(() => expect(osmdMock.render).toHaveBeenCalled())
+    expect(osmdMock.load).toHaveBeenCalledWith(file, 'scale.musicxml')
+    expect(screen.queryByText('Loading sheet music…')).not.toBeInTheDocument()
+  })
+
+  it('shows an error when the file cannot be read', async () => {
+    osmdMock.load.mockRejectedValue(new Error('not MusicXML'))
+    render(<SheetView file={file} />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("couldn't read this file")
+    expect(osmdMock.render).not.toHaveBeenCalled()
+  })
+
+  it('cleans up the drawing when it goes away', async () => {
+    const { unmount } = render(<SheetView file={file} />)
+    await waitFor(() => expect(osmdMock.render).toHaveBeenCalled())
+
+    unmount()
+    expect(osmdMock.destroy).toHaveBeenCalled()
+  })
+})

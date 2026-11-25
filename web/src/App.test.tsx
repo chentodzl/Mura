@@ -1,8 +1,22 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { FakeOpenSheetMusicDisplay, osmdMock } from './test/mockOsmd'
+
+vi.mock('opensheetmusicdisplay', () => ({
+  OpenSheetMusicDisplay: FakeOpenSheetMusicDisplay,
+}))
+
+function fileInput() {
+  return screen.getByLabelText('Sheet music file')
+}
 
 describe('App', () => {
+  beforeEach(() => {
+    osmdMock.reset()
+  })
+
   it('shows the app name and main heading', () => {
     render(<App />)
     expect(screen.getByText('Murora')).toBeInTheDocument()
@@ -23,10 +37,47 @@ describe('App', () => {
     expect(steps[2]).toHaveTextContent('See what to fix')
   })
 
-  it('keeps the open button disabled until opening music is built', () => {
+  it('opens the file picker from the button', async () => {
+    const user = userEvent.setup()
     render(<App />)
-    expect(
-      screen.getByRole('button', { name: /open sheet music/i }),
-    ).toBeDisabled()
+    const click = vi.spyOn(fileInput(), 'click')
+
+    await user.click(screen.getByRole('button', { name: 'Open sheet music' }))
+    expect(click).toHaveBeenCalled()
+  })
+
+  it('shows the sheet after opening a MusicXML file', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const file = new File(['<score-partwise/>'], 'scale.musicxml')
+
+    await user.upload(fileInput(), file)
+
+    expect(screen.getByRole('heading', { name: 'scale.musicxml' })).toBeInTheDocument()
+    expect(screen.queryByText(/practise with a friend/i)).not.toBeInTheDocument()
+    await waitFor(() => expect(osmdMock.load).toHaveBeenCalledWith(file, 'scale.musicxml'))
+  })
+
+  it('explains when the file is not MusicXML', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.upload(fileInput(), new File(['%PDF'], 'song.pdf'))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('only open MusicXML files')
+    expect(osmdMock.load).not.toHaveBeenCalled()
+  })
+
+  it('can open another file from the sheet page', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.upload(fileInput(), new File(['<a/>'], 'first.musicxml'))
+    await waitFor(() => expect(osmdMock.render).toHaveBeenCalledTimes(1))
+
+    await user.upload(fileInput(), new File(['<b/>'], 'second.mxl'))
+
+    expect(screen.getByRole('heading', { name: 'second.mxl' })).toBeInTheDocument()
+    await waitFor(() => expect(osmdMock.render).toHaveBeenCalledTimes(2))
+    expect(osmdMock.destroy).toHaveBeenCalledTimes(1) // the first sheet was cleaned up
   })
 })
