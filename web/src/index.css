@@ -1,0 +1,150 @@
+/*
+  Murora colour theme: light red, white and near-black.
+  Text colours are checked for readable contrast in theme.test.ts.
+*/
+:root {
+  /* Brand */
+  --color-accent: #eb6363; /* light red: buttons, highlights, large text */
+  --color-accent-strong: #c44848; /* darker red: small red text and hover */
+  --color-accent-soft: #fdeeee; /* pale red: soft backgrounds */
+
+  /* Base */
+  --color-bg: #ffffff;
+  --color-text: #2f2e2e; /* near-black */
+  --color-text-muted: #605e5e; /* grey for less important text */
+  --color-border: #e6e3e3;
+  --color-on-accent: #ffffff; /* text on top of the light red */
+
+  /* Feedback (kept apart from the brand red so mistakes stand out) */
+  --color-correct: #1e7f4f;
+  --color-wrong: #a33030;
+  --color-off: #b85c00; /* sharp, flat, early or late */
+
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --radius: 12px;
+
+  color: var(--color-text);
+  background: var(--color-bg);
+  font-family: var(--font-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  margin: 0;
+}
+
+a {
+  color: var(--color-accent-strong);
+}
+
+/* Layout */
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.logo {
+  width: 2rem;
+  height: 2rem;
+}
+
+.wordmark {
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.app-main {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 3rem 1.5rem;
+}
+
+.hero h1 {
+  font-size: clamp(2rem, 6vw, 3rem);
+}
+
+.hero h1 span {
+  color: var(--color-accent);
+}
+
+.hero p {
+  color: var(--color-text-muted);
+  font-size: 1.15rem;
+  margin: 1rem 0 2rem;
+}
+
+/* Buttons: white text on light red passes contrast only when large and bold */
+.button {
+  display: inline-block;
+  padding: 0.8rem 1.6rem;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: inherit;
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--color-accent-strong);
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.button:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 3px;
+}
+
+.steps {
+  display: grid;
+  gap: 1rem;
+  margin: 3rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 40rem) {
+  .steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.steps li {
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  background: var(--color-accent-soft);
+}
+
+.steps h2 {
+  font-size: 1.1rem;
+  margin-bottom: 0.4rem;
+}
+
+.steps p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
