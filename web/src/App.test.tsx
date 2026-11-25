@@ -42,14 +42,14 @@ describe('App', () => {
     render(<App />)
     const click = vi.spyOn(fileInput(), 'click')
 
-    await user.click(screen.getByRole('button', { name: 'Open MusicXML' }))
+    await user.click(screen.getByRole('button', { name: 'Open sheet music' }))
     expect(click).toHaveBeenCalled()
   })
 
-  it('shows PDF and photo buttons that are not connected yet', () => {
+  it('has one open button for every kind of music file', () => {
     render(<App />)
-    expect(screen.getByRole('button', { name: 'Open PDF' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Take a photo' })).toBeDisabled()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(screen.getByText('MusicXML, PDF or photo')).toBeInTheDocument()
   })
 
   it('shows the sheet after opening a MusicXML file', async () => {
@@ -64,13 +64,28 @@ describe('App', () => {
     await waitFor(() => expect(osmdMock.load).toHaveBeenCalledWith(file, 'scale.musicxml'))
   })
 
-  it('explains when the file is not MusicXML', async () => {
+  it.each(['song.pdf', 'IMG_0001.HEIC'])(
+    'says PDF and photo reading is coming soon for %s',
+    async (name) => {
+      const user = userEvent.setup()
+      render(<App />)
+
+      await user.upload(fileInput(), new File(['data'], name))
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Reading PDFs and photos is coming soon',
+      )
+      expect(osmdMock.load).not.toHaveBeenCalled()
+    },
+  )
+
+  it('explains when it cannot open a file', async () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.upload(fileInput(), new File(['%PDF'], 'song.pdf'))
+    await user.upload(fileInput(), new File(['data'], 'notes.docx'))
 
-    expect(screen.getByRole('alert')).toHaveTextContent('only open MusicXML files')
+    expect(screen.getByRole('alert')).toHaveTextContent("Murora can't open this file")
     expect(osmdMock.load).not.toHaveBeenCalled()
   })
 

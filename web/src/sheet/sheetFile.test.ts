@@ -1,18 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { isSheetFile } from './sheetFile'
+import { sheetFileKind } from './sheetFile'
 
-describe('isSheetFile', () => {
+describe('sheetFileKind', () => {
   it.each(['song.musicxml', 'song.xml', 'song.mxl', 'Song.MusicXML', 'my.song.MXL'])(
-    'accepts %s',
+    'treats %s as MusicXML',
     (name) => {
-      expect(isSheetFile(name)).toBe(true)
+      expect(sheetFileKind(name)).toBe('musicxml')
     },
   )
 
-  it.each(['song.pdf', 'photo.jpg', 'song', 'musicxml', 'song.xml.pdf'])(
-    'rejects %s',
+  it.each(['song.pdf', 'page.jpg', 'page.JPEG', 'page.png', 'IMG_0001.HEIC', 'page.heif'])(
+    'treats %s as a PDF or photo to scan',
     (name) => {
-      expect(isSheetFile(name)).toBe(false)
+      expect(sheetFileKind(name)).toBe('scan')
+    },
+  )
+
+  it.each(['song.docx', 'song', 'musicxml', 'song.xml.zip', 'notes.txt'])(
+    'does not recognise %s',
+    (name) => {
+      expect(sheetFileKind(name)).toBe('unknown')
     },
   )
 })

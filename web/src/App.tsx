@@ -1,9 +1,13 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { isSheetFile, SHEET_FILE_TYPES } from './sheet/sheetFile'
+import { sheetFileKind } from './sheet/sheetFile'
 import { SheetView } from './sheet/SheetView'
 
 const steps = ['1. Bring in your music', '2. Play along', '3. See what to fix']
-const fileTypesText = SHEET_FILE_TYPES.join(', ')
+
+const fileMessages = {
+  scan: 'Reading PDFs and photos is coming soon. For now, open a MusicXML file.',
+  unknown: "Murora can't open this file. Try a MusicXML file, a PDF or a photo.",
+}
 
 function App() {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -17,8 +21,9 @@ function App() {
     event.target.value = '' // lets the same file be picked again
     if (!chosen) return
 
-    if (!isSheetFile(chosen.name)) {
-      setFileError(`Murora can only open MusicXML files for now (${fileTypesText}).`)
+    const kind = sheetFileKind(chosen.name)
+    if (kind !== 'musicxml') {
+      setFileError(fileMessages[kind])
       return
     }
     setFileError('')
@@ -26,7 +31,8 @@ function App() {
     setOpenCount((count) => count + 1)
   }
 
-  // No "accept" filter on purpose: iPads can grey out .musicxml files they don't recognise
+  // No "accept" filter on purpose: iPads can grey out .musicxml files they don't recognise.
+  // On phones and iPads this picker also offers Photo Library and Take Photo.
   const fileInput = (
     <input
       ref={inputRef}
@@ -73,17 +79,8 @@ function App() {
               Practise with a friend <span>who listens.</span>
             </h1>
             <p className="tagline">Murora listens as you play and shows you what to improve.</p>
-            <div className="open-buttons">
-              {openButton('Open MusicXML')}
-              {/* Scanning isn't connected yet: these two do nothing for now */}
-              <button type="button" className="button button--secondary" disabled>
-                Open PDF
-              </button>
-              <button type="button" className="button button--secondary" disabled>
-                Take a photo
-              </button>
-            </div>
-            <p className="file-hint">PDF and photo reading are coming soon.</p>
+            {openButton('Open sheet music')}
+            <p className="file-hint">MusicXML, PDF or photo</p>
             {errorMessage}
             {fileInput}
           </section>
