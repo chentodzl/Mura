@@ -1,0 +1,3 @@
+# Your test sheets and homr output stay local (sheet music is often copyrighted)
+sheets/*
+!sheets/.gitkeep
