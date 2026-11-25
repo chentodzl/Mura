@@ -23,3 +23,9 @@ logs/
 
 # Test output
 coverage/
+
+# Test sheet music in the project root stays local (often copyrighted)
+/*.mxl
+/*.musicxml
+/*.mscz
+/*.pdf
