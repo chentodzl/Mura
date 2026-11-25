@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+.venv/
+__pycache__/
+
+# Build output
+dist/
+build/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Personal notes and Claude rules (kept local only)
+CLAUDE.md
+PLAN.md
+logs/
+
+# System files
+.DS_Store
+
+# Test output
+coverage/
