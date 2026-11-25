@@ -31,6 +31,25 @@ describe('SheetView', () => {
     expect(osmdMock.render).not.toHaveBeenCalled()
   })
 
+  it('reports when the sheet is drawn', async () => {
+    const onReady = vi.fn()
+    const onError = vi.fn()
+    render(<SheetView file={file} onReady={onReady} onError={onError} />)
+
+    await waitFor(() => expect(onReady).toHaveBeenCalledTimes(1))
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('reports when the file cannot be read', async () => {
+    osmdMock.load.mockRejectedValue(new Error('not MusicXML'))
+    const onReady = vi.fn()
+    const onError = vi.fn()
+    render(<SheetView file={file} onReady={onReady} onError={onError} />)
+
+    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1))
+    expect(onReady).not.toHaveBeenCalled()
+  })
+
   it('cleans up the drawing when it goes away', async () => {
     const { unmount } = render(<SheetView file={file} />)
     await waitFor(() => expect(osmdMock.render).toHaveBeenCalled())

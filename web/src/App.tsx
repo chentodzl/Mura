@@ -1,6 +1,7 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { sheetFileKind } from './sheet/sheetFile'
 import { SheetView } from './sheet/SheetView'
+import { clearOpenSheet, loadOpenSheet, saveOpenSheet } from './storage/openSheet'
 
 const steps = ['1. Bring in your music', '2. Play along', '3. See what to fix']
 
@@ -9,12 +10,51 @@ const fileMessages = {
   unknown: "Murora can't open this file. Try a MusicXML file, a PDF or a photo.",
 }
 
+// If the browser blocks storage (for example in private browsing), Murora still
+// works: it just won't remember the sheet after a refresh.
+function ignoreStorageError() {}
+
 function App() {
   const inputRef = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
   const [fileError, setFileError] = useState('')
   // Counts opened files, so the sheet starts fresh even when the same file is opened again
   const [openCount, setOpenCount] = useState(0)
+  // True while checking for a sheet saved before a refresh
+  const [restoring, setRestoring] = useState(true)
+
+  // Bring back the sheet that was open before a refresh
+  useEffect(() => {
+    let cancelled = false
+    loadOpenSheet()
+      .then((saved) => {
+        if (cancelled || !saved) return
+        setFile(saved)
+        setOpenCount((count) => count + 1)
+      })
+      .catch(ignoreStorageError)
+      .finally(() => {
+        if (!cancelled) setRestoring(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Remember a sheet only once it has been drawn, so a broken file isn't brought back
+  const rememberSheet = useCallback(() => {
+    if (file) saveOpenSheet(file).catch(ignoreStorageError)
+  }, [file])
+
+  const forgetSheet = useCallback(() => {
+    clearOpenSheet().catch(ignoreStorageError)
+  }, [])
+
+  function closeSheet() {
+    setFile(null)
+    setFileError('')
+    forgetSheet()
+  }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const chosen = event.target.files?.[0]
@@ -62,15 +102,27 @@ function App() {
         <span className="wordmark">Murora</span>
       </header>
 
-      {file ? (
+      {restoring ? (
+        <main className="app-main" aria-busy="true" />
+      ) : file ? (
         <main className="app-main app-main--wide">
           <div className="sheet-toolbar">
             <h1 className="file-name">{file.name}</h1>
-            {openButton('Open another')}
+            <div className="toolbar-actions">
+              <button type="button" className="button-link" onClick={closeSheet}>
+                Close
+              </button>
+              {openButton('Open another')}
+            </div>
           </div>
           {errorMessage}
           {fileInput}
-          <SheetView key={openCount} file={file} />
+          <SheetView
+            key={openCount}
+            file={file}
+            onReady={rememberSheet}
+            onError={forgetSheet}
+          />
         </main>
       ) : (
         <main className="app-main">

@@ -170,6 +170,32 @@ a {
   gap: 1rem;
 }
 
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* A quiet text button, for actions like Close */
+.button-link {
+  padding: 0.8rem 0.6rem;
+  border: none;
+  background: none;
+  color: var(--color-accent-strong);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button-link:hover {
+  text-decoration: underline;
+}
+
+.button-link:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 3px;
+}
+
 .file-name {
   font-size: 1.2rem;
   overflow-wrap: anywhere;
