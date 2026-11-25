@@ -73,8 +73,17 @@ function App() {
               Practise with a friend <span>who listens.</span>
             </h1>
             <p className="tagline">Murora listens as you play and shows you what to improve.</p>
-            {openButton('Open sheet music')}
-            <p className="file-hint">MusicXML files ({fileTypesText})</p>
+            <div className="open-buttons">
+              {openButton('Open MusicXML')}
+              {/* Scanning isn't connected yet: these two do nothing for now */}
+              <button type="button" className="button button--secondary" disabled>
+                Open PDF
+              </button>
+              <button type="button" className="button button--secondary" disabled>
+                Take a photo
+              </button>
+            </div>
+            <p className="file-hint">PDF and photo reading are coming soon.</p>
             {errorMessage}
             {fileInput}
           </section>

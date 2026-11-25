@@ -42,8 +42,14 @@ describe('App', () => {
     render(<App />)
     const click = vi.spyOn(fileInput(), 'click')
 
-    await user.click(screen.getByRole('button', { name: 'Open sheet music' }))
+    await user.click(screen.getByRole('button', { name: 'Open MusicXML' }))
     expect(click).toHaveBeenCalled()
+  })
+
+  it('shows PDF and photo buttons that are not connected yet', () => {
+    render(<App />)
+    expect(screen.getByRole('button', { name: 'Open PDF' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Take a photo' })).toBeDisabled()
   })
 
   it('shows the sheet after opening a MusicXML file', async () => {
