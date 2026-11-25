@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -75,6 +75,20 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'scale.musicxml' })).toBeInTheDocument()
     expect(screen.queryByText(/practise with a friend/i)).not.toBeInTheDocument()
     await waitFor(() => expect(osmdMock.load).toHaveBeenCalledWith(file, 'scale.musicxml'))
+  })
+
+  it('puts Close, the file name and Open another in the top bar of the sheet page', async () => {
+    await renderApp()
+    const user = await openFile(new File(['<score-partwise/>'], 'scale.musicxml'))
+
+    const topBar = within(screen.getByRole('banner'))
+    expect(topBar.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    expect(topBar.getByRole('heading', { name: 'scale.musicxml' })).toBeInTheDocument()
+    const openAnother = topBar.getByRole('button', { name: 'Open another' })
+
+    const click = vi.spyOn(fileInput(), 'click')
+    await user.click(openAnother)
+    expect(click).toHaveBeenCalled()
   })
 
   it.each(['song.pdf', 'IMG_0001.HEIC'])(

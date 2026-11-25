@@ -97,24 +97,35 @@ function App() {
 
   return (
     <>
-      <header className="app-header">
-        <img className="logo" src="/favicon.svg" alt="" />
-        <span className="wordmark">Murora</span>
-      </header>
+      {file && !restoring ? (
+        // Sheet page: file actions (used rarely) sit in a quiet top bar.
+        // Practice controls (Start, tempo) will get their own bar at the bottom.
+        <header className="app-header sheet-header">
+          <button type="button" className="button-link" onClick={closeSheet}>
+            <span aria-hidden="true">←</span> Close
+          </button>
+          <h1 className="file-name" title={file.name}>
+            {file.name}
+          </h1>
+          <button
+            type="button"
+            className="button-link"
+            onClick={() => inputRef.current?.click()}
+          >
+            Open another
+          </button>
+        </header>
+      ) : (
+        <header className="app-header">
+          <img className="logo" src="/favicon.svg" alt="" />
+          <span className="wordmark">Murora</span>
+        </header>
+      )}
 
       {restoring ? (
         <main className="app-main" aria-busy="true" />
       ) : file ? (
         <main className="app-main app-main--wide">
-          <div className="sheet-toolbar">
-            <h1 className="file-name">{file.name}</h1>
-            <div className="toolbar-actions">
-              <button type="button" className="button-link" onClick={closeSheet}>
-                Close
-              </button>
-              {openButton('Open another')}
-            </div>
-          </div>
           {errorMessage}
           {fileInput}
           <SheetView

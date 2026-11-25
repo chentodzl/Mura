@@ -159,21 +159,7 @@ a {
 /* Sheet music */
 .app-main--wide {
   max-width: 72rem;
-  padding-top: 1.5rem;
-}
-
-.sheet-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.toolbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  padding-top: 0;
 }
 
 /* A quiet text button, for actions like Close */
@@ -196,9 +182,36 @@ a {
   outline-offset: 3px;
 }
 
+.sheet-header {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, max-content) 1fr;
+  gap: 0.5rem;
+  padding: 0.25rem 1rem;
+  position: sticky; /* stays in reach while scrolling a long sheet */
+  top: 0;
+  z-index: 1;
+  background: var(--color-bg);
+}
+
+.sheet-header .button-link {
+  white-space: nowrap; /* keep "Open another" on one line; the file name shrinks instead */
+}
+
+.sheet-header > :first-child {
+  justify-self: start;
+}
+
+.sheet-header > :last-child {
+  justify-self: end;
+}
+
+/* Long file names are cut with "…" so the buttons always fit */
 .file-name {
-  font-size: 1.2rem;
-  overflow-wrap: anywhere;
+  font-size: 1.05rem;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sheet {
