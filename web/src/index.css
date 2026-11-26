@@ -496,6 +496,108 @@ a {
   background: var(--color-accent);
 }
 
+/* The mic sign: hangs off the right of Start/Stop, the way the beat display hangs off the left */
+.mic-display {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 0.9rem);
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-width: 5.5rem;
+}
+
+.mic-label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.is-listening .mic-label {
+  color: var(--color-accent-strong);
+}
+
+/* Like a recording light */
+.mic-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--color-accent-strong);
+}
+
+/* Bars that light up as the sound gets louder, short to tall */
+.mic-level {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.2rem;
+  height: 1rem;
+}
+
+.mic-level span {
+  width: 0.3rem;
+  border-radius: 1px;
+  background: var(--color-border);
+}
+
+.mic-level span:nth-child(1) { height: 20%; }
+.mic-level span:nth-child(2) { height: 40%; }
+.mic-level span:nth-child(3) { height: 60%; }
+.mic-level span:nth-child(4) { height: 80%; }
+.mic-level span:nth-child(5) { height: 100%; }
+
+.mic-level span.on {
+  background: var(--color-accent);
+}
+
+/* Asking for the microphone: a card just above the practice bar, near Start */
+.mic-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgb(47 46 46 / 30%);
+}
+
+.mic-dialog {
+  position: fixed;
+  bottom: 6.5rem;
+  left: 50%;
+  z-index: 11;
+  transform: translateX(-50%);
+  width: min(24rem, calc(100vw - 2rem));
+  padding: 1.1rem 1.25rem;
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  box-shadow: 0 6px 24px rgb(47 46 46 / 15%);
+}
+
+.mic-dialog h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.1rem;
+}
+
+.mic-dialog p {
+  margin: 0 0 1rem;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+}
+
+.mic-dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mic-dialog .button {
+  padding: 0.6rem 1.1rem; /* keeps the large bold text, needed for white-on-red contrast */
+}
+
 /* Count-in: Off, 1 bar or 2 bars, all visible so it's one tap */
 .count-in {
   display: flex;
@@ -571,6 +673,11 @@ a {
   .practice-middle {
     grid-area: middle;
     justify-self: center;
+  }
+
+  /* The bar is two rows tall here, so the mic card sits higher */
+  .mic-dialog {
+    bottom: 10.5rem;
   }
 }
 

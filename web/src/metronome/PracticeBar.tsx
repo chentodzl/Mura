@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { MicDialog, type MicDialogKind } from '../recording/MicDialog'
+import { MicDisplay, type MicState } from '../recording/MicDisplay'
+import { micExplained, openMicrophone, rememberMicExplained } from '../recording/microphone'
+import { Recorder, type Recording } from '../recording/recorder'
 import { Metronome, type Beat } from './metronome'
 import { TempoControl } from './TempoControl'
 import { clampTempo, DEFAULT_TEMPO } from './tempo'
@@ -26,21 +30,51 @@ function stageForBeat(beat: Beat): Stage {
     : { kind: 'playing', beatInBar: beat.beatInBar }
 }
 
+// One run from Start to Stop: what the mic heard, and when the music started.
+// Both times are on the same audio clock as the clicks.
+export type Take = {
+  audio: Recording
+  musicStartTime: number // when the first beat after the count-in played
+}
+
 type Props = {
   beatsPerBar?: number // from the sheet's time signature
+  onTake?: (take: Take) => void // after Stop, when the mic was listening
 }
 
 // The practice controls at the bottom of the sheet page, where they're easiest
 // to reach on an iPad on a music stand: tempo, Start, and the count-in.
-export function PracticeBar({ beatsPerBar = 4 }: Props) {
+export function PracticeBar({ beatsPerBar = 4, onTake }: Props) {
+  // The metronome and the recorder share one audio clock, so every sound the
+  // player makes can be lined up with every click
+  const contextRef = useRef<AudioContext | null>(null)
   const metronomeRef = useRef<Metronome | null>(null)
+  const recorderRef = useRef<Recorder | null>(null)
+  const musicStartRef = useRef(0)
+  const closedRef = useRef(false)
   const [running, setRunning] = useState(false)
   const [tempo, setTempo] = useState(DEFAULT_TEMPO)
   const [countInBars, setCountInBars] = useState(DEFAULT_COUNT_IN_BARS)
   const [stage, setStage] = useState<Stage | null>(null)
+  const [mic, setMic] = useState<MicState | null>(null)
+  const [dialog, setDialog] = useState<MicDialogKind | null>(null)
 
-  // Stop the clicks when the sheet closes
-  useEffect(() => () => metronomeRef.current?.dispose(), [])
+  // Stop the clicks and free the microphone when the sheet closes
+  useEffect(() => {
+    closedRef.current = false
+    return () => {
+      closedRef.current = true
+      recorderRef.current?.stop()
+      recorderRef.current = null
+      metronomeRef.current?.dispose()
+      metronomeRef.current = null
+      contextRef.current = null
+    }
+  }, [])
+
+  const audioContext = useCallback(() => (contextRef.current ??= new AudioContext()), [])
+  const micLevel = useCallback(() => recorderRef.current?.level() ?? 0, [])
+  const closeDialog = useCallback(() => setDialog(null), [])
 
   function changeTempo(bpm: number) {
     const next = clampTempo(bpm)
@@ -49,30 +83,87 @@ export function PracticeBar({ beatsPerBar = 4 }: Props) {
   }
 
   function toggle() {
-    // The metronome is made on the first tap, because browsers only allow sound after one
-    const metronome = (metronomeRef.current ??= new Metronome(tempo))
-    if (metronome.running) {
-      metronome.stop()
-      setStage(null)
-    } else {
-      // With the count-in off there's no pause either: Off will later mean
-      // "wait for the first note", which won't need one
-      const getReadySeconds = countInBars > 0 ? GET_READY_SECONDS : 0
-      metronome.setTempo(tempo)
-      metronome.setBeatsPerBar(beatsPerBar)
-      metronome.start({
-        getReadySeconds,
-        countInBars,
-        onGetReady: (secondsLeft) => setStage({ kind: 'get-ready', secondsLeft }),
-        onBeat: (beat) => setStage(stageForBeat(beat)),
-      })
-      setStage(
-        getReadySeconds > 0
-          ? { kind: 'get-ready', secondsLeft: getReadySeconds }
-          : { kind: 'playing', beatInBar: null },
-      )
+    if (running) return stop()
+    if (mic === 'opening') return // still waiting on the browser
+    // Wake the sound while still inside the tap: browsers (Safari especially)
+    // only allow sound after one, and asking for the mic below takes a moment
+    void audioContext().resume()
+    if (micExplained()) void startListening()
+    else setDialog('explain')
+  }
+
+  function allowMic() {
+    rememberMicExplained()
+    setDialog(null)
+    void audioContext().resume()
+    void startListening()
+  }
+
+  function metronomeOnly() {
+    setDialog(null)
+    startMetronome('off')
+  }
+
+  async function startListening() {
+    setMic('opening')
+    const result = await openMicrophone()
+    if (closedRef.current) {
+      if ('stream' in result) stopTracks(result.stream)
+      return
     }
-    setRunning(metronome.running)
+    if ('problem' in result) {
+      setMic(null)
+      setDialog(result.problem)
+      return
+    }
+    try {
+      const recorder = await Recorder.start(audioContext(), result.stream)
+      if (closedRef.current) {
+        recorder.stop()
+        return
+      }
+      recorderRef.current = recorder
+    } catch {
+      stopTracks(result.stream)
+      if (closedRef.current) return
+      setMic(null)
+      setDialog('failed')
+      return
+    }
+    startMetronome('listening')
+  }
+
+  function startMetronome(micState: MicState) {
+    // The metronome is made on the first tap, because browsers only allow sound after one
+    const metronome = (metronomeRef.current ??= new Metronome(tempo, audioContext))
+    // With the count-in off there's no pause either: Off will later mean
+    // "wait for the first note", which won't need one
+    const getReadySeconds = countInBars > 0 ? GET_READY_SECONDS : 0
+    metronome.setTempo(tempo)
+    metronome.setBeatsPerBar(beatsPerBar)
+    musicStartRef.current = metronome.start({
+      getReadySeconds,
+      countInBars,
+      onGetReady: (secondsLeft) => setStage({ kind: 'get-ready', secondsLeft }),
+      onBeat: (beat) => setStage(stageForBeat(beat)),
+    })
+    setStage(
+      getReadySeconds > 0
+        ? { kind: 'get-ready', secondsLeft: getReadySeconds }
+        : { kind: 'playing', beatInBar: null },
+    )
+    setMic(micState)
+    setRunning(true)
+  }
+
+  function stop() {
+    metronomeRef.current?.stop()
+    const recorder = recorderRef.current
+    recorderRef.current = null
+    if (recorder) onTake?.({ audio: recorder.stop(), musicStartTime: musicStartRef.current })
+    setStage(null)
+    setMic(null)
+    setRunning(false)
   }
 
   const shownBeat = stage && stage.kind !== 'get-ready' ? stage.beatInBar : null
@@ -104,6 +195,8 @@ export function PracticeBar({ beatsPerBar = 4 }: Props) {
         <button type="button" className="button start-button" onClick={toggle}>
           {running ? 'Stop' : 'Start'}
         </button>
+        {/* Sits to the right of Start/Stop, the same way */}
+        {mic && <MicDisplay state={mic} level={micLevel} />}
       </div>
 
       <div className="count-in" role="group" aria-labelledby="count-in-label">
@@ -124,6 +217,18 @@ export function PracticeBar({ beatsPerBar = 4 }: Props) {
           ))}
         </div>
       </div>
+      {dialog && (
+        <MicDialog
+          kind={dialog}
+          onUseMic={allowMic}
+          onMetronomeOnly={metronomeOnly}
+          onClose={closeDialog}
+        />
+      )}
     </footer>
   )
+}
+
+function stopTracks(stream: MediaStream) {
+  for (const track of stream.getTracks()) track.stop()
 }

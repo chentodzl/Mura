@@ -7,12 +7,18 @@ export class FakeAudioContext {
   static last: FakeAudioContext | undefined
 
   currentTime = 0
+  sampleRate = 48000
   destination = { name: 'speakers' }
   // Each click booked to play: when, and how high (Hz)
   clicks: { time: number; hz: number }[] = []
   outputs: { disconnect: ReturnType<typeof vi.fn> }[] = []
   resume = vi.fn(async () => {})
   close = vi.fn(async () => {})
+  audioWorklet = { addModule: vi.fn(async (_url: string) => {}) }
+  // What the fake microphone hears, as one level for every sample (0 = silent)
+  micSample = 0
+  // The microphone joined to the audio clock (null until the recorder starts)
+  micSource: { stream: unknown; disconnect: ReturnType<typeof vi.fn> } | null = null
 
   constructor() {
     FakeAudioContext.last = this
@@ -29,6 +35,21 @@ export class FakeAudioContext {
       connect: (node: unknown) => node,
       start: (time: number) => this.clicks.push({ time, hz: frequency.value }),
       stop: vi.fn(),
+    }
+  }
+
+  createMediaStreamSource(stream: unknown) {
+    const source = { stream, connect: (node: unknown) => node, disconnect: vi.fn() }
+    this.micSource = source
+    return source
+  }
+
+  createAnalyser() {
+    return {
+      fftSize: 2048,
+      getFloatTimeDomainData: (buffer: Float32Array) => buffer.fill(this.micSample),
+      connect: (node: unknown) => node,
+      disconnect: vi.fn(),
     }
   }
 
@@ -55,4 +76,46 @@ export function advanceTime(context: FakeAudioContext, seconds: number) {
     context.currentTime += 0.025
     vi.advanceTimersByTime(25)
   }
+}
+
+// A stand-in for the browser's AudioWorkletNode, which runs capture-processor.js.
+// Tests play the part of the audio thread with `send`.
+export class FakeWorkletNode {
+  static last: FakeWorkletNode | undefined
+
+  port = { onmessage: null as ((event: { data: unknown }) => void) | null }
+  disconnect = vi.fn()
+  readonly name: string
+
+  constructor(_context: unknown, name: string) {
+    this.name = name
+    FakeWorkletNode.last = this
+  }
+
+  connect(node: unknown) {
+    return node
+  }
+
+  // A batch of microphone sound, first heard at this audio-clock frame
+  send(frame: number, samples: number[]) {
+    this.port.onmessage?.({ data: { frame, samples: Float32Array.from(samples) } })
+  }
+}
+
+// A stand-in for a microphone stream, so tests can check it was turned off
+export function fakeMicStream() {
+  const track = { stop: vi.fn() }
+  return { track, stream: { getTracks: () => [track] } as unknown as MediaStream }
+}
+
+// Stubs the browser's microphone: says yes with a fake stream, or fails with an error name
+export function stubMicrophone(answer: 'allow' | string = 'allow') {
+  const { track, stream } = fakeMicStream()
+  const getUserMedia = vi.fn(async () => {
+    if (answer === 'allow') return stream
+    throw new DOMException('No', answer)
+  })
+  vi.stubGlobal('navigator', { ...navigator, mediaDevices: { getUserMedia } })
+  vi.stubGlobal('AudioWorkletNode', FakeWorkletNode)
+  return { getUserMedia, track, stream }
 }

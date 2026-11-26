@@ -58,6 +58,7 @@ export class Metronome {
   private beatsPerBar = 4
   private beatCount = 0 // beats booked since Start
   private countInBeats = 0
+  private musicStartTime = 0
   private onBeat: ((beat: Beat) => void) | undefined
   // Updates booked but not shown yet, in time order
   private screenUpdates: ScreenUpdate[] = []
@@ -84,9 +85,11 @@ export class Metronome {
     this.beatsPerBar = Number.isInteger(beats) && beats > 0 ? beats : 4
   }
 
-  // Call from a tap or click: browsers (Safari especially) only allow sound after one
-  start({ getReadySeconds = 0, countInBars = 0, onGetReady, onBeat }: StartOptions = {}): void {
-    if (this.running) return
+  // Call from a tap or click: browsers (Safari especially) only allow sound after one.
+  // Returns when the music starts (the first beat after the count-in), on the
+  // audio clock, so a recording can be lined up with the beats.
+  start({ getReadySeconds = 0, countInBars = 0, onGetReady, onBeat }: StartOptions = {}): number {
+    if (this.running) return this.musicStartTime
     this.context ??= this.createContext()
     void this.context.resume()
 
@@ -105,8 +108,10 @@ export class Metronome {
       this.screenUpdates.push({ time: startTime + second, show: () => onGetReady?.(secondsLeft) })
     }
     this.nextClickTime = startTime + pause
+    this.musicStartTime = this.nextClickTime + this.countInBeats * secondsPerBeat(this.tempo)
     this.tick()
     this.timer = setInterval(() => this.tick(), WAKE_EVERY_MS)
+    return this.musicStartTime
   }
 
   stop(): void {

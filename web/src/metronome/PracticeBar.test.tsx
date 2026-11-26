@@ -1,7 +1,8 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { advanceTime, FakeAudioContext } from '../test/fakeAudio'
+import { rememberMicExplained } from '../recording/microphone'
+import { advanceTime, FakeAudioContext, FakeWorkletNode, stubMicrophone } from '../test/fakeAudio'
 import { Metronome } from './metronome'
 import { GET_READY_SECONDS, PracticeBar } from './PracticeBar'
 
@@ -21,14 +22,32 @@ function setTempoTo(value: string) {
   })
 }
 
+// Presses Start and waits for the microphone to open (it takes a moment, even when allowed)
+async function pressStart() {
+  await act(async () => screen.getByRole('button', { name: 'Start' }).click())
+}
+
+async function pressButton(name: string) {
+  await act(async () => screen.getByRole('button', { name }).click())
+}
+
+function micLabel() {
+  return document.querySelector('.mic-label')?.textContent
+}
+
 function beatNumber() {
   return document.querySelector('.beat-number')?.textContent
 }
 
 describe('PracticeBar', () => {
+  let mic: ReturnType<typeof stubMicrophone>
+
   beforeEach(() => {
     FakeAudioContext.last = undefined
     vi.stubGlobal('AudioContext', FakeAudioContext)
+    mic = stubMicrophone('allow')
+    // Most tests are about the metronome: skip the first-time explanation
+    rememberMicExplained()
   })
 
   afterEach(() => {
@@ -51,7 +70,7 @@ describe('PracticeBar', () => {
     const user = userEvent.setup()
     render(<PracticeBar />)
 
-    await user.click(screen.getByRole('button', { name: 'Start' }))
+    await pressStart()
     expect(FakeAudioContext.last).toBeDefined()
     expect(screen.getByRole('status')).toHaveTextContent('Get ready')
     await user.click(screen.getByRole('button', { name: 'Stop' }))
@@ -82,11 +101,10 @@ describe('PracticeBar', () => {
   })
 
   it('plays at the tempo set in the panel', async () => {
-    const user = userEvent.setup()
     const setTempo = vi.spyOn(Metronome.prototype, 'setTempo')
     render(<PracticeBar />)
     setTempoTo('132')
-    await user.click(screen.getByRole('button', { name: 'Start' }))
+    await pressStart()
     expect(setTempo).toHaveBeenLastCalledWith(132)
   })
 
@@ -103,7 +121,7 @@ describe('PracticeBar', () => {
   it('locks tempo and count-in while running, and unlocks them on Stop', async () => {
     const user = userEvent.setup()
     render(<PracticeBar />)
-    await user.click(screen.getByRole('button', { name: 'Start' }))
+    await pressStart()
 
     expect(screen.getByRole('button', { name: 'Faster' })).toBeDisabled()
     expect(tempoNumber()).toBeDisabled()
@@ -119,7 +137,7 @@ describe('PracticeBar', () => {
     const user = userEvent.setup()
     const { container } = render(<PracticeBar beatsPerBar={3} />)
     await user.click(screen.getByRole('button', { name: 'Off' }))
-    await user.click(screen.getByRole('button', { name: 'Start' }))
+    await pressStart()
     expect(container.querySelectorAll('.beat-dots span')).toHaveLength(3)
   })
 
@@ -132,7 +150,7 @@ describe('PracticeBar', () => {
       // At 120 BPM: the pause shows 3, 2, 1 at 0.05, 1.05 and 2.05 s,
       // count-in clicks at 3.05, 3.55 and 4.05 s, and the music starts at 4.55 s
       setTempoTo('120')
-      act(() => screen.getByRole('button', { name: 'Start' }).click())
+      await pressStart()
       const context = FakeAudioContext.last!
 
       act(() => advanceTime(context, 0.1))
@@ -168,7 +186,7 @@ describe('PracticeBar', () => {
     vi.useFakeTimers()
     try {
       render(<PracticeBar />)
-      act(() => screen.getByRole('button', { name: 'Start' }).click())
+      await pressStart()
       const context = FakeAudioContext.last!
       act(() => advanceTime(context, 1))
       act(() => screen.getByRole('button', { name: 'Stop' }).click())
@@ -186,17 +204,16 @@ describe('PracticeBar', () => {
     const user = userEvent.setup()
     render(<PracticeBar />)
     await user.click(screen.getByRole('button', { name: 'Off' }))
-    await user.click(screen.getByRole('button', { name: 'Start' }))
+    await pressStart()
     // No get-ready pause either: Off will later mean "wait for the first note"
     expect(screen.getByRole('status')).toHaveTextContent('Playing')
     expect(FakeAudioContext.last?.clicks).toHaveLength(1)
   })
 
   it('asks the metronome for a 3-second pause when counting in', async () => {
-    const user = userEvent.setup()
     const start = vi.spyOn(Metronome.prototype, 'start')
     render(<PracticeBar />)
-    await user.click(screen.getByRole('button', { name: 'Start' }))
+    await pressStart()
     expect(start).toHaveBeenCalledWith(
       expect.objectContaining({ getReadySeconds: GET_READY_SECONDS, countInBars: 1 }),
     )
@@ -209,18 +226,180 @@ describe('PracticeBar', () => {
     const setBeatsPerBar = vi.spyOn(Metronome.prototype, 'setBeatsPerBar')
     render(<PracticeBar beatsPerBar={6} />)
     await user.click(screen.getByRole('button', { name: '2 bars' }))
-    await user.click(screen.getByRole('button', { name: 'Start' }))
+    await pressStart()
 
     expect(setBeatsPerBar).toHaveBeenCalledWith(6)
     expect(start).toHaveBeenCalledWith(expect.objectContaining({ countInBars: 2 }))
   })
 
   it('stops the clicks when the sheet closes', async () => {
-    const user = userEvent.setup()
     const { unmount } = render(<PracticeBar />)
-    await user.click(screen.getByRole('button', { name: 'Start' }))
+    await pressStart()
 
     unmount()
     expect(FakeAudioContext.last?.close).toHaveBeenCalled()
+  })
+  describe('the microphone', () => {
+    it('explains why it needs the mic the first time, before the browser asks', async () => {
+      localStorage.clear()
+      render(<PracticeBar />)
+      await pressStart()
+
+      expect(screen.getByRole('dialog', { name: 'Murora needs to hear you play' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Use microphone' })).toHaveFocus()
+      expect(mic.getUserMedia).not.toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument()
+    })
+
+    it('starts nothing on Not now', async () => {
+      localStorage.clear()
+      render(<PracticeBar />)
+      await pressStart()
+      await pressButton('Not now')
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(mic.getUserMedia).not.toHaveBeenCalled()
+      expect(FakeAudioContext.last?.clicks ?? []).toHaveLength(0)
+    })
+
+    it('closes the explanation with Escape', async () => {
+      localStorage.clear()
+      const user = userEvent.setup()
+      render(<PracticeBar />)
+      await pressStart()
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('asks the browser on Use microphone, then starts and shows Listening', async () => {
+      localStorage.clear()
+      render(<PracticeBar />)
+      await pressStart()
+      await pressButton('Use microphone')
+
+      expect(mic.getUserMedia).toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+      expect(micLabel()).toBe('Listening')
+    })
+
+    it('only explains once', async () => {
+      localStorage.clear()
+      render(<PracticeBar />)
+      await pressStart()
+      await pressButton('Use microphone')
+      await pressButton('Stop')
+      await pressStart()
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+    })
+
+    it('records on the same audio clock as the clicks', async () => {
+      const clocksMade = vi.fn()
+      vi.stubGlobal(
+        'AudioContext',
+        class extends FakeAudioContext {
+          constructor() {
+            super()
+            clocksMade()
+          }
+        },
+      )
+      render(<PracticeBar beatsPerBar={4} />)
+      await pressButton('Off') // no pause, so the first click is booked straight away
+      await pressStart()
+
+      const context = FakeAudioContext.last!
+      expect(clocksMade).toHaveBeenCalledTimes(1)
+      expect(context.micSource?.stream).toBe(mic.stream)
+      expect(context.clicks).toHaveLength(1)
+    })
+
+    it('hands over the take on Stop, with when the music started, and frees the mic', async () => {
+      const onTake = vi.fn()
+      render(<PracticeBar onTake={onTake} beatsPerBar={4} />)
+      setTempoTo('120')
+      await pressStart()
+      FakeWorkletNode.last!.send(48000, [0.1, 0.2, 0.3])
+      await pressButton('Stop')
+
+      expect(onTake).toHaveBeenCalledTimes(1)
+      const take = onTake.mock.calls[0][0]
+      expect(take.audio.startTime).toBe(1)
+      expect(take.audio.samples).toHaveLength(3)
+      // 0.05 s start gap + 3 s to get ready + 4 count-in beats of 0.5 s
+      expect(take.musicStartTime).toBeCloseTo(5.05)
+      expect(mic.track.stop).toHaveBeenCalled()
+      expect(micLabel()).toBeUndefined()
+    })
+
+    it('lights the level bars as the sound gets louder', async () => {
+      render(<PracticeBar />)
+      await pressStart()
+      const lit = () => document.querySelectorAll('.mic-level span.on')
+      expect(lit()).toHaveLength(0)
+      FakeAudioContext.last!.micSample = 1
+      await waitFor(() => expect(lit()).toHaveLength(5))
+    })
+
+    it('says how to fix a blocked mic, without starting', async () => {
+      mic = stubMicrophone('NotAllowedError')
+      render(<PracticeBar />)
+      await pressStart()
+
+      expect(screen.getByRole('dialog', { name: 'The microphone is off for Murora' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument()
+      await pressButton('Got it')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('can still practise with the metronome only', async () => {
+      const onTake = vi.fn()
+      mic = stubMicrophone('NotAllowedError')
+      render(<PracticeBar onTake={onTake} />)
+      await pressStart()
+      await pressButton('Metronome only')
+
+      expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+      expect(micLabel()).toBe('Mic off')
+      await pressButton('Stop')
+      expect(onTake).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['NotFoundError', 'No microphone found'],
+      ['NotReadableError', 'The microphone didn’t start'],
+    ])('explains a %s', async (error, title) => {
+      mic = stubMicrophone(error)
+      render(<PracticeBar />)
+      await pressStart()
+      expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument()
+    })
+
+    it('says so when the browser has no microphone at all (not https)', async () => {
+      vi.stubGlobal('navigator', { ...navigator, mediaDevices: undefined })
+      render(<PracticeBar />)
+      await pressStart()
+      expect(screen.getByRole('dialog', { name: 'The microphone isn’t available here' })).toBeInTheDocument()
+    })
+
+    it('frees the mic if the sheet closes while the browser is still asking', async () => {
+      let allow: (stream: MediaStream) => void = () => {}
+      mic.getUserMedia.mockImplementationOnce(() => new Promise((resolve) => (allow = resolve)))
+      const { unmount } = render(<PracticeBar />)
+      await pressStart()
+      expect(micLabel()).toBe('Opening mic…')
+
+      unmount()
+      await act(async () => allow(mic.stream))
+      expect(mic.track.stop).toHaveBeenCalled()
+    })
+
+    it('frees the mic when the sheet closes mid-practice', async () => {
+      const { unmount } = render(<PracticeBar />)
+      await pressStart()
+      unmount()
+      expect(mic.track.stop).toHaveBeenCalled()
+    })
   })
 })

@@ -10,4 +10,5 @@ import { clearOpenSheet } from '../storage/openSheet'
 afterEach(async () => {
   cleanup()
   await clearOpenSheet()
+  localStorage.clear()
 })

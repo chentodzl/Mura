@@ -256,4 +256,15 @@ describe('Metronome', () => {
     expect(metronome.running).toBe(false)
     expect(context.close).toHaveBeenCalled()
   })
+  it('says when the music starts, after the pause and the count-in', () => {
+    const metronome = makeMetronome(120)
+    metronome.setBeatsPerBar(3)
+    // 0.05 s start gap + 2 s pause + 2 bars of 3 beats at 0.5 s
+    expect(metronome.start({ getReadySeconds: 2, countInBars: 2 })).toBeCloseTo(5.05)
+  })
+
+  it('says the music starts on the first click when there is no count-in', () => {
+    const metronome = makeMetronome(120)
+    expect(metronome.start()).toBeCloseTo(0.05)
+  })
 })
