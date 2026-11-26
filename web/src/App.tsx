@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { sheetFileKind } from './sheet/sheetFile'
+import { PracticeBar } from './metronome/PracticeBar'
 import { SheetView } from './sheet/SheetView'
 import { clearOpenSheet, loadOpenSheet, saveOpenSheet } from './storage/openSheet'
 
@@ -99,7 +100,7 @@ function App() {
     <>
       {file && !restoring ? (
         // Sheet page: file actions (used rarely) sit in a quiet top bar.
-        // Practice controls (Start, tempo) will get their own bar at the bottom.
+        // Practice controls (Start, tempo) are in their own bar at the bottom.
         <header className="app-header sheet-header">
           <button type="button" className="button-link" onClick={closeSheet}>
             <span aria-hidden="true">←</span> Close
@@ -125,16 +126,20 @@ function App() {
       {restoring ? (
         <main className="app-main" aria-busy="true" />
       ) : file ? (
-        <main className="app-main app-main--wide">
-          {errorMessage}
-          {fileInput}
-          <SheetView
-            key={openCount}
-            file={file}
-            onReady={rememberSheet}
-            onError={forgetSheet}
-          />
-        </main>
+        <>
+          <main className="app-main app-main--wide">
+            {errorMessage}
+            {fileInput}
+            <SheetView
+              key={openCount}
+              file={file}
+              onReady={rememberSheet}
+              onError={forgetSheet}
+            />
+          </main>
+          {/* A new sheet gets a fresh bar, so the clicks stop when another file opens */}
+          <PracticeBar key={openCount} />
+        </>
       ) : (
         <main className="app-main">
           <section className="hero">

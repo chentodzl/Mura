@@ -91,6 +91,16 @@ describe('App', () => {
     expect(click).toHaveBeenCalled()
   })
 
+  it('shows the tempo and Start in a bottom bar on the sheet page only', async () => {
+    await renderApp()
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
+
+    await openFile(new File(['<score-partwise/>'], 'scale.musicxml'))
+    const bottomBar = within(screen.getByRole('contentinfo'))
+    expect(bottomBar.getByRole('group', { name: 'Tempo' })).toBeInTheDocument()
+    expect(bottomBar.getByRole('button', { name: 'Start' })).toBeInTheDocument()
+  })
+
   it.each(['song.pdf', 'IMG_0001.HEIC'])(
     'says PDF and photo reading is coming soon for %s',
     async (name) => {

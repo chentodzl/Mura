@@ -40,6 +40,13 @@ body {
   margin: 0;
 }
 
+/* The page fills the screen, so the practice bar sits at the bottom even under a short sheet */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
 h1,
 h2,
 h3 {
@@ -72,6 +79,7 @@ a {
 }
 
 .app-main {
+  width: 100%;
   max-width: 48rem;
   margin: 0 auto;
   padding: 3rem 1.5rem;
@@ -158,6 +166,7 @@ a {
 
 /* Sheet music */
 .app-main--wide {
+  flex: 1;
   max-width: 72rem;
   padding-top: 0;
 }
@@ -232,4 +241,84 @@ a {
 .sheet-error {
   color: var(--color-wrong);
   font-weight: 600;
+}
+
+/* Practice bar: tempo on the left, a big Start in the middle, count-in later on the right */
+.practice-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  position: sticky; /* stays at the bottom of the screen while scrolling */
+  bottom: 0;
+  z-index: 1;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.tempo {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  justify-self: start;
+}
+
+/* Big enough to hit with a finger */
+.tempo-step {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tempo-step:hover:not(:disabled) {
+  background: var(--color-accent-soft);
+}
+
+.tempo-step:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tempo-step:focus-visible,
+.tempo-value input:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.tempo-value {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+}
+
+.tempo-value input {
+  width: 3.5rem;
+  padding: 0.1rem;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1.4rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.tempo-value span {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.start-button {
+  min-width: 8rem;
 }
