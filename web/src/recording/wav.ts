@@ -38,15 +38,14 @@ export function encodeWav(samples: Float32Array, sampleRate: number): Blob {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-// For example "Hw1 Scales, 26 Nov 3.30 pm.wav": the sheet, then when it was played
-export function takeFileName(sheetName: string, playedAt: Date): string {
-  // Without the sheet file's own ending (.mxl), and without characters some
-  // devices don't allow in file names
-  const sheet = sheetName.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]/g, '-').trim() || 'Murora'
-  const hours = playedAt.getHours()
+// For example "Hw1 Scales, Nov 26 15.30.wav": the piece, then when it was played.
+// The time uses a dot, not a colon: Mac and Windows don't allow colons in file names.
+export function takeFileName(pieceName: string, playedAt: Date): string {
+  // Without characters some devices don't allow in file names
+  const piece = pieceName.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim() || 'Murora'
+  const hours = String(playedAt.getHours()).padStart(2, '0')
   const minutes = String(playedAt.getMinutes()).padStart(2, '0')
-  const time = `${hours % 12 || 12}.${minutes} ${hours < 12 ? 'am' : 'pm'}`
-  return `${sheet}, ${playedAt.getDate()} ${MONTHS[playedAt.getMonth()]} ${time}.wav`
+  return `${piece}, ${MONTHS[playedAt.getMonth()]} ${playedAt.getDate()} ${hours}.${minutes}.wav`
 }
 
 // "0:42", "3:05"

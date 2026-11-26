@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { stubTakeFiles } from '../test/fakeAudio'
 import { TakeDisplay } from './TakeDisplay'
 
-const take = { url: 'blob:take-1', seconds: 42.3, fileName: 'Hw1 Scales, 26 Nov 3.30 pm.wav' }
+const take = { url: 'blob:take-1', seconds: 42.3, fileName: 'Hw1 Scales, Nov 26 15.30.wav' }
 
 describe('TakeDisplay', () => {
   beforeEach(() => {
@@ -17,14 +17,14 @@ describe('TakeDisplay', () => {
 
   it('shows how long the last take is', () => {
     render(<TakeDisplay take={take} />)
-    expect(screen.getByText('Last take · 0:42')).toBeInTheDocument()
+    expect(document.querySelector('.take-label')).toHaveTextContent('Last take · 0:42')
   })
 
   it('saves the take as a file named after the sheet and the time', () => {
     render(<TakeDisplay take={take} />)
     const save = screen.getByRole('link', { name: 'Save' })
     expect(save).toHaveAttribute('href', 'blob:take-1')
-    expect(save).toHaveAttribute('download', 'Hw1 Scales, 26 Nov 3.30 pm.wav')
+    expect(save).toHaveAttribute('download', 'Hw1 Scales, Nov 26 15.30.wav')
   })
 
   it('plays the take with Listen, and pauses it again', async () => {
@@ -37,19 +37,35 @@ describe('TakeDisplay', () => {
     expect(screen.getByRole('button', { name: 'Listen' })).toBeInTheDocument()
   })
 
-  it('shows how far through it is, and starts over at the end', () => {
+  it('moves through the take as it plays, and shows where it is', () => {
     const { container } = render(<TakeDisplay take={take} />)
     const audio = container.querySelector('audio')!
-    const bar = () => container.querySelector<HTMLElement>('.take-progress span')!.style.width
-    Object.defineProperty(audio, 'duration', { value: 40, configurable: true })
-    Object.defineProperty(audio, 'currentTime', { value: 10, configurable: true, writable: true })
+    Object.defineProperty(audio, 'currentTime', { value: 10.6, configurable: true, writable: true })
     act(() => {
       fireEvent.timeUpdate(audio)
     })
-    expect(bar()).toBe('25%')
+    const seek = screen.getByRole('slider', { name: 'Place in the take' })
+    expect(seek).toHaveValue('10.6')
+    expect(seek).toHaveAttribute('aria-valuetext', '0:11 of 0:42')
+    expect(document.querySelector('.take-label')).toHaveTextContent('Last take · 0:11 / 0:42')
+  })
+
+  it('jumps to a place in the take when the bar is dragged', () => {
+    const { container } = render(<TakeDisplay take={take} />)
+    const audio = container.querySelector('audio')!
+    fireEvent.change(screen.getByRole('slider', { name: 'Place in the take' }), { target: { value: '30' } })
+    expect(audio.currentTime).toBe(30)
+    expect(document.querySelector('.take-label')).toHaveTextContent('Last take · 0:30 / 0:42')
+  })
+
+  it('goes back to the start when the take ends', () => {
+    const { container } = render(<TakeDisplay take={take} />)
+    const audio = container.querySelector('audio')!
+    fireEvent.change(screen.getByRole('slider', { name: 'Place in the take' }), { target: { value: '41' } })
     act(() => {
       fireEvent.ended(audio)
     })
-    expect(bar()).toBe('0%')
+    expect(screen.getByRole('slider', { name: 'Place in the take' })).toHaveValue('0')
+    expect(document.querySelector('.take-label')).toHaveTextContent('Last take · 0:42')
   })
 })

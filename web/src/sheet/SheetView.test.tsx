@@ -80,7 +80,20 @@ describe('SheetView', () => {
     render(<SheetView file={file} onReady={onReady} />)
 
     // The fake sheet is in 3/4
-    await waitFor(() => expect(onReady).toHaveBeenCalledWith({ beatsPerBar: 3 }))
+    await waitFor(() => expect(onReady).toHaveBeenCalledWith(expect.objectContaining({ beatsPerBar: 3 })))
+  })
+
+  it("passes on the piece's title, tidied onto one line", async () => {
+    const onReady = vi.fn()
+    render(<SheetView file={file} onReady={onReady} />)
+    await waitFor(() => expect(onReady).toHaveBeenCalledWith(expect.objectContaining({ title: 'Scales in B♭' })))
+  })
+
+  it('passes on no title when the sheet has none (OSMD then shows the file name)', async () => {
+    osmdMock.title = file.name
+    const onReady = vi.fn()
+    render(<SheetView file={file} onReady={onReady} />)
+    await waitFor(() => expect(onReady).toHaveBeenCalledWith(expect.objectContaining({ title: '' })))
   })
 
   it('reports when the file cannot be read', async () => {

@@ -6,7 +6,10 @@ import { labelPages } from './pageLabels'
 type Status = 'loading' | 'ready' | 'error'
 
 // What the rest of the app needs to know about a drawn sheet
-export type SheetInfo = { beatsPerBar: number }
+export type SheetInfo = {
+  beatsPerBar: number
+  title: string // the piece's title written in the file, or '' if it has none
+}
 
 type Props = {
   file: File
@@ -20,6 +23,7 @@ export function SheetView({ file, onReady, onError }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<Status>('loading')
   const [beats, setBeats] = useState(DEFAULT_BEATS_PER_BAR)
+  const [title, setTitle] = useState('')
 
   useEffect(() => {
     const container = containerRef.current
@@ -53,6 +57,7 @@ export function SheetView({ file, onReady, onError }: Props) {
         if (cancelled) return
         osmd.render()
         setBeats(beatsPerBar(osmd))
+        setTitle(pieceTitle(osmd, file.name))
         setStatus('ready')
       })
       .catch((error: unknown) => {
@@ -68,9 +73,9 @@ export function SheetView({ file, onReady, onError }: Props) {
   }, [file])
 
   useEffect(() => {
-    if (status === 'ready') onReady?.({ beatsPerBar: beats })
+    if (status === 'ready') onReady?.({ beatsPerBar: beats, title })
     if (status === 'error') onError?.()
-  }, [status, beats, onReady, onError])
+  }, [status, beats, title, onReady, onError])
 
   return (
     <div className="sheet">
@@ -83,4 +88,11 @@ export function SheetView({ file, onReady, onError }: Props) {
       <div ref={containerRef} data-testid="sheet-music" />
     </div>
   )
+}
+
+// The title written in the file. OSMD shows the file name when a sheet has no
+// title of its own, so that counts as no title.
+function pieceTitle(osmd: OpenSheetMusicDisplay, fileName: string): string {
+  const title = (osmd.Sheet?.TitleString ?? '').replace(/\s+/g, ' ').trim()
+  return title === fileName ? '' : title
 }

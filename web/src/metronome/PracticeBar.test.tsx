@@ -379,16 +379,16 @@ describe('PracticeBar', () => {
       expect(screen.queryByText('G')).not.toBeInTheDocument()
     })
 
-    it('keeps the take after Stop, to listen to or save, named after the sheet', async () => {
+    it('keeps the take after Stop, to listen to or save, named after the piece', async () => {
       const files = stubTakeFiles()
-      render(<PracticeBar sheetName="Hw1 Scales.mxl" />)
+      render(<PracticeBar pieceName="Hw1 Scales" />)
       await pressStart()
       FakeWorkletNode.last!.send(0, Array(96000).fill(0.1)) // 2 seconds at 48,000 a second
       await pressButton('Stop')
 
-      expect(screen.getByText('Last take · 0:02')).toBeInTheDocument()
+      expect(document.querySelector('.take-label')).toHaveTextContent('Last take · 0:02')
       const save = screen.getByRole('link', { name: 'Save' })
-      expect(save.getAttribute('download')).toMatch(/^Hw1 Scales, \d+ \w+ \d+\.\d\d [ap]m\.wav$/)
+      expect(save.getAttribute('download')).toMatch(/^Hw1 Scales, [A-Z][a-z]{2} \d{1,2} \d\d\.\d\d\.wav$/)
       const wav = files.createObjectURL.mock.calls[0][0]
       expect(wav.type).toBe('audio/wav')
       expect(wav.size).toBe(44 + 96000 * 2)

@@ -38,26 +38,29 @@ describe('encodeWav', () => {
 })
 
 describe('takeFileName', () => {
-  it('names the take after the sheet and when it was played', () => {
-    expect(takeFileName('Hw1 Scales.mxl', new Date(2026, 10, 26, 15, 30))).toBe(
-      'Hw1 Scales, 26 Nov 3.30 pm.wav',
-    )
+  it('names the take: piece, month day, 24-hour time', () => {
+    expect(takeFileName('Hw1 Scales', new Date(2026, 10, 26, 15, 30))).toBe('Hw1 Scales, Nov 26 15.30.wav')
   })
 
-  it('uses am, and 12 for midnight and noon', () => {
-    expect(takeFileName('Etude.musicxml', new Date(2026, 0, 5, 9, 5))).toBe('Etude, 5 Jan 9.05 am.wav')
-    expect(takeFileName('Etude.musicxml', new Date(2026, 0, 5, 0, 0))).toBe('Etude, 5 Jan 12.00 am.wav')
-    expect(takeFileName('Etude.musicxml', new Date(2026, 0, 5, 12, 0))).toBe('Etude, 5 Jan 12.00 pm.wav')
+  it('writes hours and minutes with two digits each', () => {
+    expect(takeFileName('Etude', new Date(2026, 0, 5, 9, 5))).toBe('Etude, Jan 5 09.05.wav')
+    expect(takeFileName('Etude', new Date(2026, 0, 5, 0, 0))).toBe('Etude, Jan 5 00.00.wav')
+  })
+
+  it('keeps dots in a title, like Op. 12', () => {
+    expect(takeFileName('Sonata Op. 12', new Date(2026, 10, 26, 15, 30))).toBe(
+      'Sonata Op. 12, Nov 26 15.30.wav',
+    )
   })
 
   it('leaves out characters that some devices refuse in file names', () => {
-    expect(takeFileName('Song: Part 1/2.mxl', new Date(2026, 10, 26, 15, 30))).toBe(
-      'Song- Part 1-2, 26 Nov 3.30 pm.wav',
+    expect(takeFileName('Song: Part 1/2', new Date(2026, 10, 26, 15, 30))).toBe(
+      'Song- Part 1-2, Nov 26 15.30.wav',
     )
   })
 
-  it('still has a name when the sheet has none', () => {
-    expect(takeFileName('.mxl', new Date(2026, 10, 26, 15, 30))).toBe('Murora, 26 Nov 3.30 pm.wav')
+  it('still has a name when the piece has none', () => {
+    expect(takeFileName('  ', new Date(2026, 10, 26, 15, 30))).toBe('Murora, Nov 26 15.30.wav')
   })
 })
 

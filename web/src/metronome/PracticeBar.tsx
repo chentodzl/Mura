@@ -46,13 +46,13 @@ const SHORTEST_TAKE_SECONDS = 0.5
 
 type Props = {
   beatsPerBar?: number // from the sheet's time signature
-  sheetName?: string // the sheet's file name, to name saved takes
+  pieceName?: string // the piece's name, to name saved takes
   onTake?: (take: Take) => void // after Stop, when the mic was listening
 }
 
 // The practice controls at the bottom of the sheet page, where they're easiest
 // to reach on an iPad on a music stand: tempo, Start, and the count-in.
-export function PracticeBar({ beatsPerBar = 4, sheetName = 'Murora', onTake }: Props) {
+export function PracticeBar({ beatsPerBar = 4, pieceName = 'Murora', onTake }: Props) {
   // The metronome and the recorder share one audio clock, so every sound the
   // player makes can be lined up with every click
   const contextRef = useRef<AudioContext | null>(null)
@@ -194,7 +194,7 @@ export function PracticeBar({ beatsPerBar = 4, sheetName = 'Murora', onTake }: P
         keepTake({
           url: URL.createObjectURL(encodeWav(audio.samples, audio.sampleRate)),
           seconds,
-          fileName: takeFileName(sheetName, startedAtRef.current ?? new Date()),
+          fileName: takeFileName(pieceName, startedAtRef.current ?? new Date()),
         })
       }
     }

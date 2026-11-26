@@ -692,17 +692,51 @@ a {
   line-height: 1;
 }
 
-.take-progress {
-  height: 3px;
-  border-radius: 2px;
-  background: var(--color-border);
-  overflow: hidden;
+/* A thin bar to drag back and forth through the take. The input is taller than
+   the bar it draws, so it's easy to grab with a finger. */
+.take-seek {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 1.25rem;
+  margin: 0;
+  background: none;
+  cursor: pointer;
 }
 
-.take-progress span {
-  display: block;
-  height: 100%;
-  background: var(--color-accent);
+.take-seek::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--color-accent) var(--filled, 0%), var(--color-border) var(--filled, 0%));
+}
+
+.take-seek::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--color-accent) var(--filled, 0%), var(--color-border) var(--filled, 0%));
+}
+
+.take-seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-top: calc(2px - 0.45rem); /* centred on the bar */
+  border: none;
+  border-radius: 50%;
+  background: var(--color-accent-strong);
+}
+
+.take-seek::-moz-range-thumb {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-accent-strong);
+}
+
+.take-seek:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
 }
 
 /* Asking for the microphone: a card just above the practice bar, near Start */
@@ -869,8 +903,9 @@ a {
     left: calc(100% + 0.6rem);
   }
 
-  /* Icons only for Listen and Save, so they fit beside Start */
-  .take-text {
+  /* Icons only for Listen and Save, and only the times, so they fit beside Start */
+  .take-text,
+  .take-word {
     display: none;
   }
 

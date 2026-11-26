@@ -9,11 +9,11 @@ export type LastTake = {
 }
 
 // Sits to the right of Start after Stop (where "Listening" was), so the player
-// can hear what they just played, or save it to their device
+// can hear what they just played, move back and forth through it, or save it
 export function TakeDisplay({ take }: { take: LastTake }) {
   const audio = useRef<HTMLAudioElement>(null)
   const [playing, setPlaying] = useState(false)
-  const [heard, setHeard] = useState(0) // 0 to 1, how far through
+  const [at, setAt] = useState(0) // seconds into the take
 
   // Stop playing if this take goes away (a new run, or the sheet closes)
   useEffect(() => {
@@ -28,9 +28,22 @@ export function TakeDisplay({ take }: { take: LastTake }) {
     else void player.play()
   }
 
+  // Dragging the bar (or the arrow keys on it) moves through the take, playing or not
+  function moveTo(seconds: number) {
+    setAt(seconds)
+    if (audio.current) audio.current.currentTime = seconds
+  }
+
+  const started = playing || at > 0
+
   return (
     <div className="take-display">
-      <span className="take-label">Last take · {formatDuration(take.seconds)}</span>
+      <span className="take-label">
+        {/* Phones show only the times, to fit beside Start */}
+        <span className="take-word">Last take · </span>
+        {started && `${formatDuration(at)} / `}
+        {formatDuration(take.seconds)}
+      </span>
       <span className="take-buttons">
         <button type="button" className="take-button" onClick={listen} aria-label={playing ? 'Pause' : 'Listen'}>
           <span className="take-icon" aria-hidden="true">
@@ -46,9 +59,19 @@ export function TakeDisplay({ take }: { take: LastTake }) {
           <span className="take-text">Save</span>
         </a>
       </span>
-      <span className="take-progress" aria-hidden="true">
-        <span style={{ width: `${heard * 100}%` }} />
-      </span>
+      <input
+        type="range"
+        className="take-seek"
+        aria-label="Place in the take"
+        aria-valuetext={`${formatDuration(at)} of ${formatDuration(take.seconds)}`}
+        min={0}
+        max={take.seconds}
+        step={0.1}
+        value={at}
+        // How far it's filled, for the bar's colour
+        style={{ '--filled': `${(at / take.seconds) * 100}%` } as React.CSSProperties}
+        onChange={(event) => moveTo(Number(event.target.value))}
+      />
       <audio
         ref={audio}
         src={take.url}
@@ -57,12 +80,9 @@ export function TakeDisplay({ take }: { take: LastTake }) {
         onPause={() => setPlaying(false)}
         onEnded={() => {
           setPlaying(false)
-          setHeard(0)
+          moveTo(0)
         }}
-        onTimeUpdate={(event) => {
-          const player = event.currentTarget
-          setHeard(player.duration ? player.currentTime / player.duration : 0)
-        }}
+        onTimeUpdate={(event) => setAt(event.currentTarget.currentTime)}
       />
     </div>
   )
