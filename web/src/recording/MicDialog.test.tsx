@@ -18,11 +18,12 @@ describe('MicDialog', () => {
     expect(body.split('. ').length).toBeLessThanOrEqual(2)
   })
 
-  it.each(KINDS)('gives the %s card two buttons of the same size', (kind) => {
+  it.each(KINDS)('gives the %s card two buttons with the same text size', (kind) => {
     show(kind)
     const buttons = screen.getAllByRole('button')
     expect(buttons).toHaveLength(2)
     for (const button of buttons) expect(button).toHaveClass('mic-button')
+    expect(buttons.filter((button) => button.classList.contains('is-main'))).toHaveLength(1)
   })
 
   it('tells a blocked player where to allow the mic, without app-specific steps', () => {
