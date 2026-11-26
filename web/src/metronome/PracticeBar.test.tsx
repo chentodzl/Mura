@@ -5,17 +5,20 @@ import { advanceTime, FakeAudioContext } from '../test/fakeAudio'
 import { Metronome } from './metronome'
 import { GET_READY_SECONDS, PracticeBar } from './PracticeBar'
 
-function tempoBox() {
-  return screen.getByRole('textbox', { name: 'Beats per minute' })
+function tempoNumber(bpm = 90) {
+  return screen.getByRole('button', { name: `Tempo ${bpm} BPM` })
 }
 
-// Types a tempo and leaves the box, without userEvent (which waits on real timers)
-function tempoBoxChange(value: string) {
-  const box = tempoBox() as HTMLInputElement
-  box.focus()
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, value)
-  box.dispatchEvent(new Event('input', { bubbles: true }))
-  box.blur()
+// Sets a tempo through the tempo panel, without userEvent (which waits on real timers)
+function setTempoTo(value: string) {
+  act(() => tempoNumber().click())
+  const box = screen.getByRole('textbox', { name: 'Beats per minute' }) as HTMLInputElement
+  act(() => {
+    box.focus()
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, value)
+    box.dispatchEvent(new Event('input', { bubbles: true }))
+    box.blur()
+  })
 }
 
 function beatNumber() {
@@ -35,7 +38,7 @@ describe('PracticeBar', () => {
 
   it('starts at 90 BPM, stopped', () => {
     render(<PracticeBar />)
-    expect(tempoBox()).toHaveValue('90')
+    expect(tempoNumber(90)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument()
   })
 
@@ -55,48 +58,36 @@ describe('PracticeBar', () => {
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument()
   })
 
-  it('changes tempo with Slower and Faster', async () => {
+  it('changes the tempo with Slower and Faster', async () => {
     const user = userEvent.setup()
     render(<PracticeBar />)
 
     await user.click(screen.getByRole('button', { name: 'Faster' }))
     await user.click(screen.getByRole('button', { name: 'Faster' }))
-    expect(tempoBox()).toHaveValue('92')
+    expect(tempoNumber(92)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Slower' }))
-    expect(tempoBox()).toHaveValue('91')
-  })
-
-  it('takes a typed tempo when Enter is pressed', async () => {
-    const user = userEvent.setup()
-    render(<PracticeBar />)
-
-    await user.clear(tempoBox())
-    await user.type(tempoBox(), '132{Enter}')
-    expect(tempoBox()).toHaveValue('132')
-    expect(tempoBox()).not.toHaveFocus()
+    expect(tempoNumber(91)).toBeInTheDocument()
   })
 
   it('keeps a typed tempo inside the range', async () => {
     const user = userEvent.setup()
     render(<PracticeBar />)
+    await user.click(tempoNumber())
+    const box = screen.getByRole('textbox', { name: 'Beats per minute' })
 
-    await user.clear(tempoBox())
-    await user.type(tempoBox(), '500{Enter}')
-    expect(tempoBox()).toHaveValue('240')
+    await user.clear(box)
+    await user.type(box, '500{Enter}')
+    expect(tempoNumber(240)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Faster' })).toBeDisabled()
   })
 
-  it('goes back to the last tempo if the box is left empty or not a number', async () => {
+  it('plays at the tempo set in the panel', async () => {
     const user = userEvent.setup()
+    const setTempo = vi.spyOn(Metronome.prototype, 'setTempo')
     render(<PracticeBar />)
-
-    await user.clear(tempoBox())
-    await user.tab()
-    expect(tempoBox()).toHaveValue('90')
-
-    await user.clear(tempoBox())
-    await user.type(tempoBox(), 'fast{Enter}')
-    expect(tempoBox()).toHaveValue('90')
+    setTempoTo('132')
+    await user.click(screen.getByRole('button', { name: 'Start' }))
+    expect(setTempo).toHaveBeenLastCalledWith(132)
   })
 
   it('counts in for 1 bar unless another choice is picked', async () => {
@@ -115,12 +106,12 @@ describe('PracticeBar', () => {
     await user.click(screen.getByRole('button', { name: 'Start' }))
 
     expect(screen.getByRole('button', { name: 'Faster' })).toBeDisabled()
-    expect(tempoBox()).toBeDisabled()
+    expect(tempoNumber()).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Off' })).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: 'Stop' }))
     expect(screen.getByRole('button', { name: 'Faster' })).toBeEnabled()
-    expect(tempoBox()).toBeEnabled()
+    expect(tempoNumber()).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Off' })).toBeEnabled()
   })
 
@@ -140,7 +131,7 @@ describe('PracticeBar', () => {
       const litDots = () => container.querySelectorAll('.beat-dots span.on')
       // At 120 BPM: the pause shows 3, 2, 1 at 0.05, 1.05 and 2.05 s,
       // count-in clicks at 3.05, 3.55 and 4.05 s, and the music starts at 4.55 s
-      act(() => tempoBoxChange('120'))
+      setTempoTo('120')
       act(() => screen.getByRole('button', { name: 'Start' }).click())
       const context = FakeAudioContext.last!
 

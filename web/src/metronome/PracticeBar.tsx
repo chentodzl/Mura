@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Metronome, type Beat } from './metronome'
-import { clampTempo, DEFAULT_TEMPO, MAX_TEMPO, MIN_TEMPO } from './tempo'
+import { TempoControl } from './TempoControl'
+import { clampTempo, DEFAULT_TEMPO } from './tempo'
 
 const COUNT_IN_CHOICES = [
   { bars: 0, label: 'Off' },
@@ -35,8 +36,6 @@ export function PracticeBar({ beatsPerBar = 4 }: Props) {
   const metronomeRef = useRef<Metronome | null>(null)
   const [running, setRunning] = useState(false)
   const [tempo, setTempo] = useState(DEFAULT_TEMPO)
-  // What's typed in the tempo box, kept apart so half-typed numbers like "1" are allowed
-  const [typedTempo, setTypedTempo] = useState(String(DEFAULT_TEMPO))
   const [countInBars, setCountInBars] = useState(DEFAULT_COUNT_IN_BARS)
   const [stage, setStage] = useState<Stage | null>(null)
 
@@ -46,18 +45,7 @@ export function PracticeBar({ beatsPerBar = 4 }: Props) {
   function changeTempo(bpm: number) {
     const next = clampTempo(bpm)
     setTempo(next)
-    setTypedTempo(String(next))
     metronomeRef.current?.setTempo(next)
-  }
-
-  // Use the typed tempo, or go back to the last one if it isn't a number
-  function applyTypedTempo() {
-    const typed = Number(typedTempo)
-    changeTempo(typedTempo.trim() === '' || !Number.isFinite(typed) ? tempo : typed)
-  }
-
-  function handleTempoKey(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'Enter') event.currentTarget.blur()
   }
 
   function toggle() {
@@ -92,39 +80,7 @@ export function PracticeBar({ beatsPerBar = 4 }: Props) {
   return (
     <footer className="practice-bar">
       {/* Tempo and count-in are locked while running: changing them mid-count would throw you off */}
-      <div className="tempo" role="group" aria-label="Tempo">
-        <button
-          type="button"
-          className="tempo-step"
-          aria-label="Slower"
-          disabled={running || tempo <= MIN_TEMPO}
-          onClick={() => changeTempo(tempo - 1)}
-        >
-          −
-        </button>
-        <label className="tempo-value">
-          <input
-            type="text"
-            inputMode="numeric"
-            aria-label="Beats per minute"
-            value={typedTempo}
-            disabled={running}
-            onChange={(event) => setTypedTempo(event.target.value)}
-            onBlur={applyTypedTempo}
-            onKeyDown={handleTempoKey}
-          />
-          <span aria-hidden="true">BPM</span>
-        </label>
-        <button
-          type="button"
-          className="tempo-step"
-          aria-label="Faster"
-          disabled={running || tempo >= MAX_TEMPO}
-          onClick={() => changeTempo(tempo + 1)}
-        >
-          +
-        </button>
-      </div>
+      <TempoControl tempo={tempo} onChange={changeTempo} disabled={running} />
 
       <div className="practice-middle">
         {/* Sits to the left of Start/Stop, without moving it off centre */}

@@ -258,6 +258,7 @@ a {
 }
 
 .tempo {
+  position: relative; /* the tempo panel opens from here */
   display: flex;
   align-items: center;
   gap: 0.25rem;
@@ -288,43 +289,121 @@ a {
 }
 
 .tempo-step:focus-visible,
-.tempo-value input:focus-visible {
+.tempo-number:focus-visible,
+.tap-pad:focus-visible,
+.tempo-type input:focus-visible {
   outline: 3px solid var(--color-text);
   outline-offset: 2px;
 }
 
-.tempo-value {
+/* The tempo number opens the tempo panel. The small ▾ hints there's more. */
+.tempo-number {
   display: flex;
   flex-direction: column;
   align-items: center;
-  line-height: 1.1;
-}
-
-.tempo-value input {
-  width: 3.5rem;
-  padding: 0.1rem;
+  min-width: 3.75rem;
+  padding: 0.2rem 0.3rem;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   background: none;
   color: var(--color-text);
   font: inherit;
-  font-size: 1.4rem;
-  font-weight: 700;
-  text-align: center;
+  line-height: 1.1;
+  cursor: pointer;
 }
 
-.tempo-value span {
+.tempo-number:hover:not(:disabled),
+.tempo-number.is-open {
+  background: var(--color-accent-soft);
+}
+
+.tempo-number:disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.tempo-number-value {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.tempo-number-unit {
   color: var(--color-text-muted);
   font-size: 0.75rem;
   font-weight: 600;
 }
 
-.start-button {
-  min-width: 8rem;
+/* Opens upward, since the bar is at the bottom of the screen */
+.tempo-panel {
+  position: absolute;
+  bottom: calc(100% + 0.75rem);
+  left: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 15rem;
+  padding: 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  box-shadow: 0 6px 24px rgb(47 46 46 / 12%);
 }
 
-.tempo-value input:disabled {
+.tempo-type {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.tempo-type input {
+  width: 4.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Big, so it's easy to hit with one hand while holding the sax with the other */
+.tap-pad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  height: 6rem;
+  border: 1px dashed var(--color-accent);
+  border-radius: 10px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation; /* no double-tap zoom when tapping fast on iPhone */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tap-pad:active {
+  background: #f9dada;
+}
+
+.tap-pad small {
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.tempo-done {
+  align-self: flex-end;
+  padding: 0.3rem 0.2rem;
 }
 
 /* Start/Stop, with the beat display beside it */
