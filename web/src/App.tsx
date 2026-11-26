@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { sheetFileKind } from './sheet/sheetFile'
 import { PracticeBar } from './metronome/PracticeBar'
-import { SheetView } from './sheet/SheetView'
+import { SheetView, type SheetInfo } from './sheet/SheetView'
+import { DEFAULT_BEATS_PER_BAR } from './sheet/beatsPerBar'
 import { clearOpenSheet, loadOpenSheet, saveOpenSheet } from './storage/openSheet'
 
 const steps = ['1. Bring in your music', '2. Play along', '3. See what to fix']
@@ -23,6 +24,8 @@ function App() {
   const [openCount, setOpenCount] = useState(0)
   // True while checking for a sheet saved before a refresh
   const [restoring, setRestoring] = useState(true)
+  // From the sheet's time signature, for the metronome's count-in and louder beat 1
+  const [beatsPerBar, setBeatsPerBar] = useState(DEFAULT_BEATS_PER_BAR)
 
   // Bring back the sheet that was open before a refresh
   useEffect(() => {
@@ -43,9 +46,13 @@ function App() {
   }, [])
 
   // Remember a sheet only once it has been drawn, so a broken file isn't brought back
-  const rememberSheet = useCallback(() => {
-    if (file) saveOpenSheet(file).catch(ignoreStorageError)
-  }, [file])
+  const sheetReady = useCallback(
+    (sheet: SheetInfo) => {
+      setBeatsPerBar(sheet.beatsPerBar)
+      if (file) saveOpenSheet(file).catch(ignoreStorageError)
+    },
+    [file],
+  )
 
   const forgetSheet = useCallback(() => {
     clearOpenSheet().catch(ignoreStorageError)
@@ -133,12 +140,12 @@ function App() {
             <SheetView
               key={openCount}
               file={file}
-              onReady={rememberSheet}
+              onReady={sheetReady}
               onError={forgetSheet}
             />
           </main>
           {/* A new sheet gets a fresh bar, so the clicks stop when another file opens */}
-          <PracticeBar key={openCount} />
+          <PracticeBar key={openCount} beatsPerBar={beatsPerBar} />
         </>
       ) : (
         <main className="app-main">

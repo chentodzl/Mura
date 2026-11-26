@@ -322,3 +322,151 @@ a {
 .start-button {
   min-width: 8rem;
 }
+
+.tempo-value input:disabled {
+  color: var(--color-text-muted);
+}
+
+/* Start/Stop, with the beat display beside it */
+.practice-middle {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.beat-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 4.5rem;
+}
+
+.beat-display.is-idle {
+  visibility: hidden;
+}
+
+/* Big, so it can be read from a music stand */
+.beat-number {
+  min-height: 2rem;
+  color: var(--color-accent-strong);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.beat-status {
+  min-height: 2rem;
+  display: flex;
+  align-items: center;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.beat-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3rem;
+  max-width: 6rem;
+}
+
+.beat-dots span {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--color-border);
+}
+
+.beat-dots span.on {
+  background: var(--color-accent);
+}
+
+/* Count-in: Off, 1 bar or 2 bars, all visible so it's one tap */
+.count-in {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+  justify-self: end;
+}
+
+.count-in-label {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.segmented {
+  display: flex;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.segmented button {
+  min-height: 2.5rem; /* big enough to hit with a finger */
+  padding: 0.3rem 0.75rem;
+  border: none;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segmented button:first-child {
+  border-left: none;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font-weight: 700;
+}
+
+.segmented button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.segmented button:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: -3px;
+}
+
+/* Phones: tempo and count-in share the top row, Start gets its own row below */
+@media (max-width: 40rem) {
+  .practice-bar {
+    grid-template-columns: auto auto;
+    grid-template-areas:
+      'tempo count-in'
+      'middle middle';
+  }
+
+  .tempo {
+    grid-area: tempo;
+  }
+
+  .count-in {
+    grid-area: count-in;
+  }
+
+  .practice-middle {
+    grid-area: middle;
+    justify-content: center;
+  }
+}
+
+/* Hidden on screen, still read out by screen readers */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

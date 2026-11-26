@@ -22,6 +22,8 @@ export class FakeOpenSheetMusicDisplay {
   }
 
   load = osmdMock.load
+  // A sheet in 3/4, so tests can tell the real time signature from the default of 4
+  Sheet = { SourceMeasures: [{ ActiveTimeSignature: { Numerator: 3, Denominator: 4 } }] }
   render = osmdMock.render
   destroy = osmdMock.destroy
 }

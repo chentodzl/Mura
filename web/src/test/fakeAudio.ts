@@ -8,7 +8,8 @@ export class FakeAudioContext {
 
   currentTime = 0
   destination = { name: 'speakers' }
-  clickTimes: number[] = []
+  // Each click booked to play: when, and how high (Hz)
+  clicks: { time: number; hz: number }[] = []
   outputs: { disconnect: ReturnType<typeof vi.fn> }[] = []
   resume = vi.fn(async () => {})
   close = vi.fn(async () => {})
@@ -17,11 +18,16 @@ export class FakeAudioContext {
     FakeAudioContext.last = this
   }
 
+  get clickTimes() {
+    return this.clicks.map((click) => click.time)
+  }
+
   createOscillator() {
+    const frequency = { value: 0 }
     return {
-      frequency: { value: 0 },
+      frequency,
       connect: (node: unknown) => node,
-      start: (time: number) => this.clickTimes.push(time),
+      start: (time: number) => this.clicks.push({ time, hz: frequency.value }),
       stop: vi.fn(),
     }
   }

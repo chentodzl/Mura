@@ -49,6 +49,14 @@ describe('SheetView', () => {
     expect(onError).not.toHaveBeenCalled()
   })
 
+  it("passes on the sheet's beats per bar from its time signature", async () => {
+    const onReady = vi.fn()
+    render(<SheetView file={file} onReady={onReady} />)
+
+    // The fake sheet is in 3/4
+    await waitFor(() => expect(onReady).toHaveBeenCalledWith({ beatsPerBar: 3 }))
+  })
+
   it('reports when the file cannot be read', async () => {
     osmdMock.load.mockRejectedValue(new Error('not MusicXML'))
     const onReady = vi.fn()

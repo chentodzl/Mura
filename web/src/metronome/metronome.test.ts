@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { advanceTime, FakeAudioContext } from '../test/fakeAudio'
-import { Metronome, type AudioContextLike } from './metronome'
+import { BEAT_ONE_HZ, CLICK_HZ, Metronome, type AudioContextLike, type Beat } from './metronome'
 
 let context: FakeAudioContext
 
@@ -105,6 +105,89 @@ describe('Metronome', () => {
     metronome.start()
     advanceTime(context, 1)
     expect(gaps(context.clickTimes)[0]).toBe(0.25) // 240 BPM
+  })
+
+  it('plays beat 1 of each bar higher than the other beats', () => {
+    const metronome = makeMetronome(120)
+    metronome.setBeatsPerBar(3)
+    metronome.start()
+    advanceTime(context, 2.9) // six beats: two bars of 3
+    const bar = [BEAT_ONE_HZ, CLICK_HZ, CLICK_HZ]
+    expect(context.clicks.map((click) => click.hz)).toEqual([...bar, ...bar])
+  })
+
+  it('counts in for the chosen bars, then keeps going', () => {
+    const metronome = makeMetronome(120)
+    const beats: Beat[] = []
+    metronome.setBeatsPerBar(4)
+    metronome.start({ countInBars: 1, onBeat: (beat) => beats.push(beat) })
+    advanceTime(context, 2.9) // six beats
+
+    expect(beats).toEqual([
+      { beatInBar: 1, countingIn: true },
+      { beatInBar: 2, countingIn: true },
+      { beatInBar: 3, countingIn: true },
+      { beatInBar: 4, countingIn: true },
+      { beatInBar: 1, countingIn: false },
+      { beatInBar: 2, countingIn: false },
+    ])
+  })
+
+  it('counts in for two bars', () => {
+    const metronome = makeMetronome(120)
+    const beats: Beat[] = []
+    metronome.setBeatsPerBar(3)
+    metronome.start({ countInBars: 2, onBeat: (beat) => beats.push(beat) })
+    advanceTime(context, 3.6) // seven beats
+
+    expect(beats.filter((beat) => beat.countingIn)).toHaveLength(6)
+    expect(beats[6]).toEqual({ beatInBar: 1, countingIn: false })
+  })
+
+  it('starts the music straight away with no count-in', () => {
+    const metronome = makeMetronome(120)
+    const beats: Beat[] = []
+    metronome.start({ countInBars: 0, onBeat: (beat) => beats.push(beat) })
+    advanceTime(context, 0.1)
+    expect(beats).toEqual([{ beatInBar: 1, countingIn: false }])
+  })
+
+  it('shows each beat only once its click is heard', () => {
+    const metronome = makeMetronome(60)
+    const beats: Beat[] = []
+    metronome.start({ onBeat: (beat) => beats.push(beat) })
+    // The first click is booked at 0.05 s but hasn't played yet
+    expect(beats).toHaveLength(0)
+    advanceTime(context, 0.05)
+    expect(beats).toHaveLength(1)
+  })
+
+  it('stops reporting beats after Stop, and starts counting from beat 1 again', () => {
+    const metronome = makeMetronome(120)
+    const beats: Beat[] = []
+    metronome.start({ onBeat: (beat) => beats.push(beat) })
+    advanceTime(context, 1.2)
+    metronome.stop()
+    const shown = beats.length
+    advanceTime(context, 1)
+    expect(beats).toHaveLength(shown)
+
+    metronome.start({ onBeat: (beat) => beats.push(beat) })
+    advanceTime(context, 0.1)
+    expect(beats[shown]).toEqual({ beatInBar: 1, countingIn: false })
+  })
+
+  it('keeps its place in the bar after skipping missed beats', () => {
+    const metronome = makeMetronome(120)
+    const beats: Beat[] = []
+    metronome.setBeatsPerBar(4)
+    metronome.start({ onBeat: (beat) => beats.push(beat) })
+    advanceTime(context, 0.1) // beat 1 at 0.05 s
+    // Paused for 1 s: the beats at 0.55 and 1.05 s are skipped, the next is at 1.55 s
+    context.currentTime += 1
+    vi.advanceTimersByTime(25)
+    advanceTime(context, 0.5)
+    expect(beats.at(-1)).toEqual({ beatInBar: 4, countingIn: false })
   })
 
   it('closes the audio when disposed', () => {

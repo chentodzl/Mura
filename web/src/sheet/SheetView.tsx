@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
+import { beatsPerBar, DEFAULT_BEATS_PER_BAR } from './beatsPerBar'
 
 type Status = 'loading' | 'ready' | 'error'
 
+// What the rest of the app needs to know about a drawn sheet
+export type SheetInfo = { beatsPerBar: number }
+
 type Props = {
   file: File
-  onReady?: () => void // the sheet was drawn
+  onReady?: (sheet: SheetInfo) => void // the sheet was drawn
   onError?: () => void // the file couldn't be read
 }
 
@@ -14,6 +18,7 @@ type Props = {
 export function SheetView({ file, onReady, onError }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<Status>('loading')
+  const [beats, setBeats] = useState(DEFAULT_BEATS_PER_BAR)
 
   useEffect(() => {
     const container = containerRef.current
@@ -39,6 +44,7 @@ export function SheetView({ file, onReady, onError }: Props) {
         await osmd.load(file, file.name)
         if (cancelled) return
         osmd.render()
+        setBeats(beatsPerBar(osmd))
         setStatus('ready')
       })
       .catch((error: unknown) => {
@@ -54,9 +60,9 @@ export function SheetView({ file, onReady, onError }: Props) {
   }, [file])
 
   useEffect(() => {
-    if (status === 'ready') onReady?.()
+    if (status === 'ready') onReady?.({ beatsPerBar: beats })
     if (status === 'error') onError?.()
-  }, [status, onReady, onError])
+  }, [status, beats, onReady, onError])
 
   return (
     <div className="sheet">
