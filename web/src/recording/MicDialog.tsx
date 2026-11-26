@@ -6,23 +6,23 @@ export type MicDialogKind = 'explain' | MicProblem
 const TEXT: Record<MicDialogKind, { title: string; body: string }> = {
   explain: {
     title: 'Murora needs to hear you play',
-    body: 'Your playing stays on this device and isn’t saved. Murora uses it to check your notes and timing.',
+    body: 'Your playing stays on this device and isn’t saved.',
   },
   blocked: {
     title: 'The microphone is off for Murora',
-    body: 'To turn it on, allow the microphone in your browser’s settings for this site. In Safari on iPad or iPhone, tap aA in the address bar, then Website Settings.',
+    body: 'Allow the microphone for this site in your browser’s settings.',
   },
   'no-mic': {
     title: 'No microphone found',
-    body: 'Plug one in or check your device’s sound settings, then press Start again.',
+    body: 'Connect one, then press Start again.',
   },
   unsupported: {
     title: 'The microphone isn’t available here',
-    body: 'This browser only shares the microphone on a secure (https) link.',
+    body: 'This browser only allows it on a secure (https) link.',
   },
   failed: {
     title: 'The microphone didn’t start',
-    body: 'Another app may be using it. Close that app, then press Start again.',
+    body: 'Another app may be using it. Close it, then press Start again.',
   },
 }
 
@@ -59,19 +59,19 @@ export function MicDialog({ kind, onUseMic, onMetronomeOnly, onClose }: Props) {
         <div className="mic-dialog-buttons">
           {explaining ? (
             <>
-              <button type="button" className="button-link" onClick={onClose}>
+              <button type="button" className="mic-button" onClick={onClose}>
                 Not now
               </button>
-              <button type="button" className="button" ref={primary} onClick={onUseMic}>
+              <button type="button" className="mic-button is-main" ref={primary} onClick={onUseMic}>
                 Use microphone
               </button>
             </>
           ) : (
             <>
-              <button type="button" className="button-link" onClick={onMetronomeOnly}>
+              <button type="button" className="mic-button" onClick={onMetronomeOnly}>
                 Metronome only
               </button>
-              <button type="button" className="button" ref={primary} onClick={onClose}>
+              <button type="button" className="mic-button is-main" ref={primary} onClick={onClose}>
                 Got it
               </button>
             </>

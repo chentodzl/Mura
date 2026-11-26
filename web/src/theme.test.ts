@@ -64,6 +64,13 @@ describe('theme colours', () => {
     ).toBeGreaterThanOrEqual(3)
   })
 
+  // Smaller buttons (like the microphone card's) use the darker red instead
+  it('keeps normal-size button text readable on the darker red', () => {
+    expect(
+      contrastRatio(colours['color-on-accent'], colours['color-accent-strong']),
+    ).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('keeps the wrong-note colour different from the brand red', () => {
     expect(colours['color-wrong']).not.toBe(colours['color-accent'])
   })

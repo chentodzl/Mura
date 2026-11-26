@@ -1,0 +1,32 @@
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { MicDialog, type MicDialogKind } from './MicDialog'
+
+const KINDS: MicDialogKind[] = ['explain', 'blocked', 'no-mic', 'unsupported', 'failed']
+
+function show(kind: MicDialogKind) {
+  return render(
+    <MicDialog kind={kind} onUseMic={vi.fn()} onMetronomeOnly={vi.fn()} onClose={vi.fn()} />,
+  )
+}
+
+describe('MicDialog', () => {
+  it.each(KINDS)('keeps the %s message short: one or two sentences', (kind) => {
+    show(kind)
+    const body = document.querySelector('.mic-dialog p')!.textContent!
+    expect(body.length).toBeLessThanOrEqual(70)
+    expect(body.split('. ').length).toBeLessThanOrEqual(2)
+  })
+
+  it.each(KINDS)('gives the %s card two buttons of the same size', (kind) => {
+    show(kind)
+    const buttons = screen.getAllByRole('button')
+    expect(buttons).toHaveLength(2)
+    for (const button of buttons) expect(button).toHaveClass('mic-button')
+  })
+
+  it('tells a blocked player where to allow the mic, without app-specific steps', () => {
+    show('blocked')
+    expect(screen.getByText('Allow the microphone for this site in your browser’s settings.')).toBeInTheDocument()
+  })
+})

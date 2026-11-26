@@ -588,14 +588,42 @@ a {
 }
 
 .mic-dialog-buttons {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr; /* two equal buttons, so neither crowds the card */
+  gap: 0.6rem;
 }
 
-.mic-dialog .button {
-  padding: 0.6rem 1.1rem; /* keeps the large bold text, needed for white-on-red contrast */
+.mic-button {
+  min-height: 2.75rem; /* big enough to hit with a finger */
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mic-button:hover {
+  background: var(--color-accent-soft);
+}
+
+/* The darker red: white text at this size needs it to stay readable */
+.mic-button.is-main {
+  border-color: var(--color-accent-strong);
+  background: var(--color-accent-strong);
+  color: var(--color-on-accent);
+}
+
+.mic-button.is-main:hover {
+  background: var(--color-wrong);
+}
+
+.mic-button:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
 }
 
 /* Count-in: Off, 1 bar or 2 bars, all visible so it's one tap */
