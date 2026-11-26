@@ -32,6 +32,14 @@ describe('SheetView', () => {
     )
   })
 
+  it('keeps a page turn only a little bigger than a line break, not a paper-sized gap', async () => {
+    render(<SheetView file={file} />)
+    await waitFor(() => expect(osmdMock.load).toHaveBeenCalled())
+
+    expect(osmdMock.rules.PageTopMargin).toBeLessThan(5)
+    expect(osmdMock.rules.PageBottomMargin).toBe(0)
+  })
+
   it('labels the pages each time the sheet is drawn', async () => {
     render(<SheetView file={file} />)
     await waitFor(() => expect(osmdMock.create).toHaveBeenCalled())

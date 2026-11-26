@@ -8,7 +8,10 @@ export const osmdMock = {
   load: vi.fn<(content: unknown, title?: string) => Promise<object>>(),
   render: vi.fn(),
   destroy: vi.fn(),
+  // The layout settings, with OSMD's paper-like page margins as the starting values
+  rules: { PageTopMargin: 5, PageBottomMargin: 5 },
   reset() {
+    this.rules = { PageTopMargin: 5, PageBottomMargin: 5 }
     this.create.mockReset()
     this.load.mockReset().mockResolvedValue({})
     this.render.mockReset()
@@ -26,4 +29,7 @@ export class FakeOpenSheetMusicDisplay {
   Sheet = { SourceMeasures: [{ ActiveTimeSignature: { Numerator: 3, Denominator: 4 } }] }
   render = osmdMock.render
   destroy = osmdMock.destroy
+  get EngravingRules() {
+    return osmdMock.rules
+  }
 }
