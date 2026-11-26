@@ -13,7 +13,10 @@ export type Beat = {
 }
 
 export type StartOptions = {
+  // Whole seconds of silence before the first click, to bring the instrument up (0 = none)
+  getReadySeconds?: number
   countInBars?: number // bars of clicks before the music starts (0 = none)
+  onGetReady?: (secondsLeft: number) => void // once a second during the pause: 3, 2, 1
   onBeat?: (beat: Beat) => void
 }
 
@@ -40,7 +43,8 @@ const CLICK_SECONDS = 0.03
 // where it can be filtered out of the player's notes.
 export const CLICK_FADE_IN_SECONDS = 0.003
 
-type BookedBeat = Beat & { time: number }
+// Something to show on screen at a set time on the audio clock
+type ScreenUpdate = { time: number; show: () => void }
 
 export class Metronome {
   private context: AudioContextLike | undefined
@@ -55,8 +59,8 @@ export class Metronome {
   private beatCount = 0 // beats booked since Start
   private countInBeats = 0
   private onBeat: ((beat: Beat) => void) | undefined
-  // Beats booked to play but not shown yet
-  private booked: BookedBeat[] = []
+  // Updates booked but not shown yet, in time order
+  private screenUpdates: ScreenUpdate[] = []
 
   constructor(
     tempo = DEFAULT_TEMPO,
@@ -81,7 +85,7 @@ export class Metronome {
   }
 
   // Call from a tap or click: browsers (Safari especially) only allow sound after one
-  start({ countInBars = 0, onBeat }: StartOptions = {}): void {
+  start({ getReadySeconds = 0, countInBars = 0, onGetReady, onBeat }: StartOptions = {}): void {
     if (this.running) return
     this.context ??= this.createContext()
     void this.context.resume()
@@ -91,8 +95,16 @@ export class Metronome {
     this.beatCount = 0
     this.countInBeats = Math.max(0, Math.floor(countInBars)) * this.beatsPerBar
     this.onBeat = onBeat
-    this.booked = []
-    this.nextClickTime = this.context.currentTime + START_DELAY_SECONDS
+    this.screenUpdates = []
+
+    // The pause is silent: it only pushes the first click later, on the same exact clock
+    const startTime = this.context.currentTime + START_DELAY_SECONDS
+    const pause = Math.max(0, Math.floor(getReadySeconds))
+    for (let second = 0; second < pause; second++) {
+      const secondsLeft = pause - second
+      this.screenUpdates.push({ time: startTime + second, show: () => onGetReady?.(secondsLeft) })
+    }
+    this.nextClickTime = startTime + pause
     this.tick()
     this.timer = setInterval(() => this.tick(), WAKE_EVERY_MS)
   }
@@ -102,7 +114,7 @@ export class Metronome {
     this.timer = undefined
     this.output?.disconnect()
     this.output = undefined
-    this.booked = []
+    this.screenUpdates = []
     this.onBeat = undefined
   }
 
@@ -117,58 +129,57 @@ export class Metronome {
     const context = this.context
     if (!context) return
     this.bookClicks(context)
-    this.showBeats(context.currentTime)
+    this.showScreenUpdates(context.currentTime)
   }
 
   private bookClicks(context: AudioContextLike): void {
     const now = context.currentTime
-    const beat = secondsPerBeat(this.tempo)
+    const beatLength = secondsPerBeat(this.tempo)
 
     // If the page was paused (a hidden tab, a sleeping iPad), skip the beats it
     // missed instead of playing them all at once, and stay on the same beat grid
     while (this.nextClickTime < now) {
-      this.nextClickTime += beat
+      this.nextClickTime += beatLength
       this.beatCount++
     }
 
     while (this.nextClickTime < now + BOOK_AHEAD_SECONDS) {
-      const booked: BookedBeat = {
-        time: this.nextClickTime,
+      const time = this.nextClickTime
+      const beat: Beat = {
         beatInBar: (this.beatCount % this.beatsPerBar) + 1,
         countingIn: this.beatCount < this.countInBeats,
       }
-      this.playClick(context, booked)
-      this.booked.push(booked)
-      this.nextClickTime += beat
+      this.playClick(context, time, beat.beatInBar === 1)
+      const onBeat = this.onBeat
+      this.screenUpdates.push({ time, show: () => onBeat?.(beat) })
+      this.nextClickTime += beatLength
       this.beatCount++
     }
   }
 
-  // Tells the screen about each beat once its click is heard (within 25 ms)
-  private showBeats(now: number): void {
-    while (this.booked.length > 0 && this.booked[0].time <= now) {
-      const { beatInBar, countingIn } = this.booked.shift()!
-      this.onBeat?.({ beatInBar, countingIn })
+  // Updates the screen once each moment arrives, so it matches what you hear (within 25 ms)
+  private showScreenUpdates(now: number): void {
+    while (this.screenUpdates.length > 0 && this.screenUpdates[0].time <= now) {
+      this.screenUpdates.shift()!.show()
     }
   }
 
-  private playClick(context: AudioContextLike, beat: BookedBeat): void {
+  private playClick(context: AudioContextLike, time: number, beatOne: boolean): void {
     if (!this.output) return
-    const beatOne = beat.beatInBar === 1
     const tone = context.createOscillator()
     tone.frequency.value = beatOne ? BEAT_ONE_HZ : CLICK_HZ
 
     // Fades in very fast, then out fast, which sounds like a click rather than a beep
     const volume = context.createGain()
-    volume.gain.setValueAtTime(0, beat.time)
+    volume.gain.setValueAtTime(0, time)
     volume.gain.linearRampToValueAtTime(
       beatOne ? BEAT_ONE_VOLUME : CLICK_VOLUME,
-      beat.time + CLICK_FADE_IN_SECONDS,
+      time + CLICK_FADE_IN_SECONDS,
     )
-    volume.gain.exponentialRampToValueAtTime(0.001, beat.time + CLICK_SECONDS)
+    volume.gain.exponentialRampToValueAtTime(0.001, time + CLICK_SECONDS)
 
     tone.connect(volume).connect(this.output)
-    tone.start(beat.time)
-    tone.stop(beat.time + CLICK_SECONDS)
+    tone.start(time)
+    tone.stop(time + CLICK_SECONDS)
   }
 }

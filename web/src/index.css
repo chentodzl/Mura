@@ -346,6 +346,15 @@ a {
   visibility: hidden;
 }
 
+/* "Get ready", "Count-in" or "Playing", above the number so a 3 in the pause isn't read as beat 3 */
+.beat-label {
+  min-height: 1.1rem;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.1rem;
+}
+
 /* Big, so it can be read from a music stand */
 .beat-number {
   min-height: 2rem;
@@ -355,16 +364,13 @@ a {
   line-height: 1;
 }
 
-.beat-status {
-  min-height: 2rem;
-  display: flex;
-  align-items: center;
+/* Grey during the silent pause, red once the clicks start */
+.is-get-ready .beat-number {
   color: var(--color-text-muted);
-  font-size: 0.95rem;
-  font-weight: 600;
 }
 
 .beat-dots {
+  min-height: 0.6rem;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -461,12 +467,3 @@ a {
   }
 }
 
-/* Hidden on screen, still read out by screen readers */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}

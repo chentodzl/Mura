@@ -203,6 +203,52 @@ describe('Metronome', () => {
     expect(beats.at(-1)).toEqual({ beatInBar: 4, countingIn: false })
   })
 
+  it('stays silent during the get-ready pause, then clicks on the same exact clock', () => {
+    const metronome = makeMetronome(120)
+    metronome.start({ getReadySeconds: 3 })
+    advanceTime(context, 2.9)
+    expect(context.clicks).toHaveLength(0)
+
+    advanceTime(context, 1)
+    expect(context.clickTimes[0]).toBeCloseTo(3.05)
+    expect(gaps(context.clickTimes)).toEqual([0.5])
+  })
+
+  it('counts down the pause once a second: 3, 2, 1', () => {
+    const metronome = makeMetronome(120)
+    const shown: number[] = []
+    metronome.start({ getReadySeconds: 3, onGetReady: (left) => shown.push(left) })
+
+    advanceTime(context, 0.1)
+    expect(shown).toEqual([3])
+    advanceTime(context, 1)
+    expect(shown).toEqual([3, 2])
+    advanceTime(context, 1)
+    expect(shown).toEqual([3, 2, 1])
+    advanceTime(context, 2)
+    expect(shown).toEqual([3, 2, 1])
+  })
+
+  it('starts the count-in right after the pause', () => {
+    const metronome = makeMetronome(120)
+    const beats: Beat[] = []
+    metronome.setBeatsPerBar(4)
+    metronome.start({ getReadySeconds: 3, countInBars: 1, onBeat: (beat) => beats.push(beat) })
+    advanceTime(context, 3.1)
+    expect(beats).toEqual([{ beatInBar: 1, countingIn: true }])
+  })
+
+  it('stays silent if stopped during the pause', () => {
+    const metronome = makeMetronome(120)
+    const shown: number[] = []
+    metronome.start({ getReadySeconds: 3, onGetReady: (left) => shown.push(left) })
+    advanceTime(context, 1.5)
+    metronome.stop()
+    advanceTime(context, 4)
+    expect(context.clicks).toHaveLength(0)
+    expect(shown).toEqual([3, 2])
+  })
+
   it('closes the audio when disposed', () => {
     const metronome = makeMetronome(120)
     metronome.start()

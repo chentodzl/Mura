@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { advanceTime, FakeAudioContext } from '../test/fakeAudio'
 import { Metronome } from './metronome'
-import { PracticeBar } from './PracticeBar'
+import { GET_READY_SECONDS, PracticeBar } from './PracticeBar'
 
 function tempoBox() {
   return screen.getByRole('textbox', { name: 'Beats per minute' })
@@ -49,7 +49,8 @@ describe('PracticeBar', () => {
     render(<PracticeBar />)
 
     await user.click(screen.getByRole('button', { name: 'Start' }))
-    expect(FakeAudioContext.last?.clickTimes.length).toBeGreaterThan(0)
+    expect(FakeAudioContext.last).toBeDefined()
+    expect(screen.getByRole('status')).toHaveTextContent('Get ready')
     await user.click(screen.getByRole('button', { name: 'Stop' }))
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument()
   })
@@ -126,29 +127,65 @@ describe('PracticeBar', () => {
   it('shows one dot per beat of the bar', async () => {
     const user = userEvent.setup()
     const { container } = render(<PracticeBar beatsPerBar={3} />)
+    await user.click(screen.getByRole('button', { name: 'Off' }))
     await user.click(screen.getByRole('button', { name: 'Start' }))
     expect(container.querySelectorAll('.beat-dots span')).toHaveLength(3)
   })
 
-  it('shows the count-in beat by beat, then Playing', async () => {
+  it('waits 3 silent seconds, counts in beat by beat, then says Playing', async () => {
     vi.useFakeTimers()
     try {
-      render(<PracticeBar beatsPerBar={3} />)
-      // At 120 BPM: beats at 0.05, 0.55, 1.05 s, then the music starts at 1.55 s
+      const { container } = render(<PracticeBar beatsPerBar={3} />)
+      const dots = () => container.querySelectorAll('.beat-dots span')
+      const litDots = () => container.querySelectorAll('.beat-dots span.on')
+      // At 120 BPM: the pause shows 3, 2, 1 at 0.05, 1.05 and 2.05 s,
+      // count-in clicks at 3.05, 3.55 and 4.05 s, and the music starts at 4.55 s
       act(() => tempoBoxChange('120'))
       act(() => screen.getByRole('button', { name: 'Start' }).click())
-      expect(screen.getByRole('status')).toHaveTextContent('Counting in')
-
       const context = FakeAudioContext.last!
+
       act(() => advanceTime(context, 0.1))
+      expect(screen.getByRole('status')).toHaveTextContent('Get ready')
+      expect(beatNumber()).toBe('3')
+      expect(dots()).toHaveLength(0)
+      act(() => advanceTime(context, 1))
+      expect(beatNumber()).toBe('2')
+      act(() => advanceTime(context, 1))
       expect(beatNumber()).toBe('1')
+      expect(context.clicks).toHaveLength(0) // still silent
+
+      act(() => advanceTime(context, 1))
+      expect(screen.getByRole('status')).toHaveTextContent('Count-in')
+      expect(beatNumber()).toBe('1')
+      expect(dots()).toHaveLength(3)
+      expect(litDots()).toHaveLength(1)
       act(() => advanceTime(context, 0.5))
       expect(beatNumber()).toBe('2')
       act(() => advanceTime(context, 0.5))
       expect(beatNumber()).toBe('3')
+
       act(() => advanceTime(context, 0.5))
       expect(screen.getByRole('status')).toHaveTextContent('Playing')
-      expect(screen.getByText('Playing', { selector: '.beat-status' })).toBeInTheDocument()
+      expect(beatNumber()).toBe('')
+      expect(litDots()).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('can be stopped during the pause, before any click', async () => {
+    vi.useFakeTimers()
+    try {
+      render(<PracticeBar />)
+      act(() => screen.getByRole('button', { name: 'Start' }).click())
+      const context = FakeAudioContext.last!
+      act(() => advanceTime(context, 1))
+      act(() => screen.getByRole('button', { name: 'Stop' }).click())
+      act(() => advanceTime(context, 5))
+
+      expect(context.clicks).toHaveLength(0)
+      expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent('')
     } finally {
       vi.useRealTimers()
     }
@@ -159,7 +196,20 @@ describe('PracticeBar', () => {
     render(<PracticeBar />)
     await user.click(screen.getByRole('button', { name: 'Off' }))
     await user.click(screen.getByRole('button', { name: 'Start' }))
+    // No get-ready pause either: Off will later mean "wait for the first note"
     expect(screen.getByRole('status')).toHaveTextContent('Playing')
+    expect(FakeAudioContext.last?.clicks).toHaveLength(1)
+  })
+
+  it('asks the metronome for a 3-second pause when counting in', async () => {
+    const user = userEvent.setup()
+    const start = vi.spyOn(Metronome.prototype, 'start')
+    render(<PracticeBar />)
+    await user.click(screen.getByRole('button', { name: 'Start' }))
+    expect(start).toHaveBeenCalledWith(
+      expect.objectContaining({ getReadySeconds: GET_READY_SECONDS, countInBars: 1 }),
+    )
+    expect(GET_READY_SECONDS).toBe(3)
   })
 
   it('uses the sheet\'s beats per bar for the count-in', async () => {
