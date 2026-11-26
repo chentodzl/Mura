@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import { sheetFileKind } from './sheet/sheetFile'
 import { SettingsPanel } from './settings/SettingsPanel'
 import { PracticeBar } from './metronome/PracticeBar'
+import { sheetNameOf } from './recording/wav'
 import { SheetView, type SheetInfo } from './sheet/SheetView'
 import { DEFAULT_BEATS_PER_BAR } from './sheet/beatsPerBar'
 import { clearOpenSheet, loadOpenSheet, saveOpenSheet } from './storage/openSheet'
@@ -27,8 +28,6 @@ function App() {
   const [restoring, setRestoring] = useState(true)
   // From the sheet's time signature, for the metronome's count-in and louder beat 1
   const [beatsPerBar, setBeatsPerBar] = useState(DEFAULT_BEATS_PER_BAR)
-  // The piece's title from the sheet, for naming saved takes ('' until drawn, or if none)
-  const [sheetTitle, setSheetTitle] = useState('')
 
   // Bring back the sheet that was open before a refresh
   useEffect(() => {
@@ -37,7 +36,6 @@ function App() {
       .then((saved) => {
         if (cancelled || !saved) return
         setFile(saved)
-        setSheetTitle('')
         setOpenCount((count) => count + 1)
       })
       .catch(ignoreStorageError)
@@ -53,7 +51,6 @@ function App() {
   const sheetReady = useCallback(
     (sheet: SheetInfo) => {
       setBeatsPerBar(sheet.beatsPerBar)
-      setSheetTitle(sheet.title)
       if (file) saveOpenSheet(file).catch(ignoreStorageError)
     },
     [file],
@@ -81,7 +78,6 @@ function App() {
     }
     setFileError('')
     setFile(chosen)
-    setSheetTitle('')
     setOpenCount((count) => count + 1)
   }
 
@@ -158,7 +154,7 @@ function App() {
           <PracticeBar
             key={openCount}
             beatsPerBar={beatsPerBar}
-            pieceName={sheetTitle || withoutExtension(file.name)}
+            sheetName={sheetNameOf(file.name)}
           />
         </>
       ) : (
@@ -188,8 +184,3 @@ function App() {
 }
 
 export default App
-
-// "Hw1 Scales.mxl" → "Hw1 Scales"
-function withoutExtension(fileName: string) {
-  return fileName.replace(/\.[^.]+$/, '')
-}

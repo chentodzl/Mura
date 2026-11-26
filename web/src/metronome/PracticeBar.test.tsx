@@ -379,9 +379,9 @@ describe('PracticeBar', () => {
       expect(screen.queryByText('G')).not.toBeInTheDocument()
     })
 
-    it('keeps the take after Stop, to listen to or save, named after the piece', async () => {
+    it('keeps the take after Stop, to listen to or save, named after the sheet', async () => {
       const files = stubTakeFiles()
-      render(<PracticeBar pieceName="Hw1 Scales" />)
+      render(<PracticeBar sheetName="Hw1 Scales" />)
       await pressStart()
       FakeWorkletNode.last!.send(0, Array(96000).fill(0.1)) // 2 seconds at 48,000 a second
       await pressButton('Stop')

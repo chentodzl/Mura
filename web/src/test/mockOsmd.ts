@@ -10,10 +10,7 @@ export const osmdMock = {
   destroy: vi.fn(),
   // The layout settings, with OSMD's paper-like page margins as the starting values
   rules: { PageTopMargin: 5, PageBottomMargin: 5 },
-  // The title written in the sheet file
-  title: 'Scales\nin  B♭',
   reset() {
-    this.title = 'Scales\nin  B♭'
     this.rules = { PageTopMargin: 5, PageBottomMargin: 5 }
     this.create.mockReset()
     this.load.mockReset().mockResolvedValue({})
@@ -29,10 +26,7 @@ export class FakeOpenSheetMusicDisplay {
 
   load = osmdMock.load
   // A sheet in 3/4, so tests can tell the real time signature from the default of 4
-  Sheet = {
-    SourceMeasures: [{ ActiveTimeSignature: { Numerator: 3, Denominator: 4 } }],
-    TitleString: osmdMock.title,
-  }
+  Sheet = { SourceMeasures: [{ ActiveTimeSignature: { Numerator: 3, Denominator: 4 } }] }
   render = osmdMock.render
   destroy = osmdMock.destroy
   get EngravingRules() {

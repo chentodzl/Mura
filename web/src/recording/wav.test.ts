@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { encodeWav, formatDuration, takeFileName } from './wav'
+import { encodeWav, formatDuration, sheetNameOf, takeFileName } from './wav'
 
 async function bytesOf(blob: Blob) {
   return new DataView(await blob.arrayBuffer())
@@ -37,8 +37,19 @@ describe('encodeWav', () => {
   })
 })
 
+describe('sheetNameOf', () => {
+  it("uses the imported file's name without its ending", () => {
+    expect(sheetNameOf('Hw1 Scales - long file name test.musicxml')).toBe('Hw1 Scales - long file name test')
+    expect(sheetNameOf('Hw1 Scales.mxl')).toBe('Hw1 Scales')
+  })
+
+  it('only drops the last ending', () => {
+    expect(sheetNameOf('Sonata Op. 12.mxl')).toBe('Sonata Op. 12')
+  })
+})
+
 describe('takeFileName', () => {
-  it('names the take: piece, month day, 24-hour time', () => {
+  it('names the take: sheet name, month day, 24-hour time', () => {
     expect(takeFileName('Hw1 Scales', new Date(2026, 10, 26, 15, 30))).toBe('Hw1 Scales, Nov 26 15.30.wav')
   })
 
@@ -47,7 +58,7 @@ describe('takeFileName', () => {
     expect(takeFileName('Etude', new Date(2026, 0, 5, 0, 0))).toBe('Etude, Jan 5 00.00.wav')
   })
 
-  it('keeps dots in a title, like Op. 12', () => {
+  it('keeps dots in a name, like Op. 12', () => {
     expect(takeFileName('Sonata Op. 12', new Date(2026, 10, 26, 15, 30))).toBe(
       'Sonata Op. 12, Nov 26 15.30.wav',
     )
@@ -59,7 +70,7 @@ describe('takeFileName', () => {
     )
   })
 
-  it('still has a name when the piece has none', () => {
+  it('still has a name when the sheet has none', () => {
     expect(takeFileName('  ', new Date(2026, 10, 26, 15, 30))).toBe('Murora, Nov 26 15.30.wav')
   })
 })
