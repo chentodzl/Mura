@@ -328,13 +328,17 @@ a {
 }
 
 /* Start/Stop, with the beat display beside it */
+/* Only Start/Stop sets this group's width, so it sits right in the middle of the
+   page. The beat display hangs off its left side without pushing it over. */
 .practice-middle {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
+  position: relative;
 }
 
 .beat-display {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 0.9rem);
+  transform: translateY(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -463,7 +467,7 @@ a {
 
   .practice-middle {
     grid-area: middle;
-    justify-content: center;
+    justify-self: center;
   }
 }
 

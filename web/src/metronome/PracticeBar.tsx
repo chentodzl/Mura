@@ -127,7 +127,7 @@ export function PracticeBar({ beatsPerBar = 4 }: Props) {
       </div>
 
       <div className="practice-middle">
-        {/* Always takes up room, so Start/Stop doesn't jump sideways when pressed */}
+        {/* Sits to the left of Start/Stop, without moving it off centre */}
         <div className={stage ? `beat-display is-${stage.kind}` : 'beat-display is-idle'}>
           {/* Read out by screen readers when it changes (not on every beat) */}
           <span className="beat-label" role="status">
