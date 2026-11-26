@@ -23,13 +23,31 @@ describe('SheetView', () => {
     expect(screen.queryByText('Loading sheet music…')).not.toBeInTheDocument()
   })
 
-  it("starts new lines where the original file does, instead of packing bars to fit", async () => {
+  it("starts new lines and pages where the original file does, instead of packing bars to fit", async () => {
     render(<SheetView file={file} />)
 
     await waitFor(() => expect(osmdMock.create).toHaveBeenCalled())
     expect(osmdMock.create).toHaveBeenCalledWith(
-      expect.objectContaining({ newSystemFromXML: true, newSystemFromNewPageInXML: true }),
+      expect.objectContaining({ newSystemFromXML: true, newPageFromXML: true }),
     )
+  })
+
+  it('labels the pages each time the sheet is drawn', async () => {
+    render(<SheetView file={file} />)
+    await waitFor(() => expect(osmdMock.create).toHaveBeenCalled())
+
+    // Pretend OSMD drew two pages, then told us it finished
+    const sheet = screen.getByTestId('sheet-music')
+    for (const n of [1, 2]) {
+      const page = document.createElement('div')
+      page.id = `osmdCanvasPage${n}`
+      sheet.append(page)
+    }
+    const { onRender } = osmdMock.create.mock.calls[0][0] as { onRender: () => void }
+    onRender()
+
+    expect(screen.getByText('Page 1')).toBeInTheDocument()
+    expect(screen.getByText('Page 2')).toBeInTheDocument()
   })
 
   it('shows an error when the file cannot be read', async () => {

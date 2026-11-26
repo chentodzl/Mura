@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { beatsPerBar, DEFAULT_BEATS_PER_BAR } from './beatsPerBar'
+import { labelPages } from './pageLabels'
 
 type Status = 'loading' | 'ready' | 'error'
 
@@ -35,11 +36,13 @@ export function SheetView({ file, onReady, onError }: Props) {
           autoResize: true, // re-draw when the screen turns or resizes
           backend: 'svg',
           drawTitle: true,
-          // Start new lines where the original does (MuseScore's line breaks), so the
-          // sheet looks like the musician's copy. A line too wide for a small screen
-          // still wraps, so nothing is cut off.
+          // Start new lines and pages where the original does (MuseScore's breaks), so
+          // the sheet looks like the musician's copy. A line too wide for a small
+          // screen still wraps, so nothing is cut off. Pages stay one long scroll,
+          // each with a "Page N" label (redrawn after every resize too).
           newSystemFromXML: true,
-          newSystemFromNewPageInXML: true,
+          newPageFromXML: true,
+          onRender: () => labelPages(container),
         })
         await osmd.load(file, file.name)
         if (cancelled) return
