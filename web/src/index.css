@@ -550,3 +550,137 @@ a {
   }
 }
 
+
+/* Settings: a gear at the top left opens a drawer from the left. Closed until tapped. */
+.settings-gear {
+  display: grid;
+  place-items: center;
+  width: 2.75rem; /* big enough to hit with a finger */
+  height: 2.75rem;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.settings-gear:hover {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+}
+
+.settings-gear:focus-visible,
+.settings-close:focus-visible,
+.settings-row select:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+/* Gear and Close sit together on the left of the sheet page's top bar */
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.settings-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgb(47 46 46 / 30%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.settings-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.settings-panel {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: min(20rem, 85vw); /* on phones the page still peeks out on the right */
+  padding: 1rem 1.25rem;
+  overflow-y: auto;
+  background: var(--color-bg);
+  box-shadow: 4px 0 24px rgb(47 46 46 / 15%);
+  animation: settings-in 0.2s ease-out;
+}
+
+.settings-panel[hidden] {
+  display: none;
+}
+
+@keyframes settings-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-panel {
+    animation: none;
+  }
+
+  .settings-backdrop {
+    transition: none;
+  }
+}
+
+.settings-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings-top h2 {
+  font-size: 1.3rem;
+}
+
+.settings-close {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-text);
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.settings-close:hover {
+  background: var(--color-accent-soft);
+}
+
+.settings-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+
+.settings-row select {
+  height: 2.75rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 400;
+}
+
+.settings-row small {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}

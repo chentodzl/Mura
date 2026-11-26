@@ -62,7 +62,7 @@ describe('App', () => {
 
   it('has one open button for every kind of music file', async () => {
     await renderApp()
-    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /open/i })).toHaveLength(1)
     expect(screen.getByText('MusicXML, PDF or photo')).toBeInTheDocument()
   })
 
@@ -89,6 +89,19 @@ describe('App', () => {
     const click = vi.spyOn(fileInput(), 'click')
     await user.click(openAnother)
     expect(click).toHaveBeenCalled()
+  })
+
+  it('has a settings gear in the top bar on both pages, with the panel closed', async () => {
+    await renderApp()
+    expect(
+      within(screen.getByRole('banner')).getByRole('button', { name: 'Settings' }),
+    ).toBeInTheDocument()
+
+    await openFile(new File(['<score-partwise/>'], 'scale.musicxml'))
+    expect(
+      within(screen.getByRole('banner')).getByRole('button', { name: 'Settings' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Settings' })).not.toBeInTheDocument()
   })
 
   it('shows the tempo and Start in a bottom bar on the sheet page only', async () => {

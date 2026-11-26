@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { sheetFileKind } from './sheet/sheetFile'
+import { SettingsPanel } from './settings/SettingsPanel'
 import { PracticeBar } from './metronome/PracticeBar'
 import { SheetView, type SheetInfo } from './sheet/SheetView'
 import { DEFAULT_BEATS_PER_BAR } from './sheet/beatsPerBar'
@@ -109,9 +110,12 @@ function App() {
         // Sheet page: file actions (used rarely) sit in a quiet top bar.
         // Practice controls (Start, tempo) are in their own bar at the bottom.
         <header className="app-header sheet-header">
-          <button type="button" className="button-link" onClick={closeSheet}>
-            <span aria-hidden="true">←</span> Close
-          </button>
+          <div className="header-left">
+            <SettingsPanel />
+            <button type="button" className="button-link" onClick={closeSheet}>
+              <span aria-hidden="true">←</span> Close
+            </button>
+          </div>
           <h1 className="file-name" title={file.name}>
             {file.name}
           </h1>
@@ -125,6 +129,7 @@ function App() {
         </header>
       ) : (
         <header className="app-header">
+          <SettingsPanel />
           <img className="logo" src="/favicon.svg" alt="" />
           <span className="wordmark">Murora</span>
         </header>
