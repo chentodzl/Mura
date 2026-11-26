@@ -555,6 +555,87 @@ a {
   background: var(--color-accent);
 }
 
+/* The note being played, beside "Listening": written note, a tuning needle, and words.
+   Green when in tune, orange when sharp or flat (the feedback colours, not the brand red). */
+.note-meter {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2rem;
+}
+
+.note-name {
+  min-width: 2.2rem; /* room for B♭ without the meter jumping sideways */
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.note-tuning {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 5rem;
+}
+
+.tuning-track {
+  position: relative;
+  height: 0.5rem;
+  border-radius: 0.25rem;
+  background: var(--color-border);
+}
+
+/* In tune: 10 cents either side of the middle, out of 50 */
+.tuning-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 40%;
+  width: 20%;
+  background: #cfe8da;
+}
+
+.tuning-centre {
+  position: absolute;
+  top: -0.2rem;
+  bottom: -0.2rem;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-text);
+}
+
+.tuning-needle {
+  position: absolute;
+  top: -0.25rem;
+  width: 0.4rem;
+  height: 1rem;
+  margin-left: -0.2rem;
+  border-radius: 0.2rem;
+  background: currentColor;
+  transition: left 0.1s linear;
+}
+
+.tuning-words {
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.note-meter.is-in-tune {
+  color: var(--color-correct);
+}
+
+.note-meter.is-off {
+  color: var(--color-off);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tuning-needle {
+    transition: none;
+  }
+}
+
 /* Asking for the microphone: a card just above the practice bar, near Start */
 .mic-backdrop {
   position: fixed;
@@ -712,6 +793,24 @@ a {
   .mic-dialog {
     bottom: 10.5rem;
   }
+
+  /* A narrower note and meter, so they fit beside Stop on small phones */
+  .mic-display {
+    left: calc(100% + 0.6rem);
+  }
+
+  .note-meter {
+    gap: 0.4rem;
+  }
+
+  .note-name {
+    min-width: 1.8rem;
+    font-size: 1.4rem;
+  }
+
+  .note-tuning {
+    width: 3.75rem;
+  }
 }
 
 
@@ -841,6 +940,60 @@ a {
   color: var(--color-text);
   font: inherit;
   font-weight: 400;
+}
+
+/* An on/off switch: the label on the left, the switch on the right */
+.settings-switch-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.settings-switch input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 3rem;
+  height: 1.75rem;
+  margin: 0;
+  border-radius: 1rem;
+  background: #bdb8b8;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.settings-switch input::after {
+  content: '';
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  background: var(--color-bg);
+  transition: transform 0.15s;
+}
+
+.settings-switch input:checked {
+  background: var(--color-accent-strong);
+}
+
+.settings-switch input:checked::after {
+  transform: translateX(1.25rem);
+}
+
+.settings-switch input:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-switch input,
+  .settings-switch input::after {
+    transition: none;
+  }
 }
 
 .settings-row small {

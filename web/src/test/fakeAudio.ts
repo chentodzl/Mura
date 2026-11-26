@@ -44,13 +44,43 @@ export class FakeAudioContext {
     return source
   }
 
+  // Every analyser made, in order: the loudness one, then the pitch one
+  analysers: { fftSize: number }[] = []
+  // Every filter made, so tests can check how they're set
+  filters: {
+    type: string
+    frequency: { value: number }
+    Q: { value: number }
+    disconnect: ReturnType<typeof vi.fn>
+  }[] = []
+  // What the pitch analyser hears, if set (otherwise the same as micSample)
+  pitchSound: ((length: number) => Float32Array) | null = null
+
   createAnalyser() {
-    return {
+    const analyser = {
       fftSize: 2048,
-      getFloatTimeDomainData: (buffer: Float32Array) => buffer.fill(this.micSample),
+      getFloatTimeDomainData: (buffer: Float32Array) => {
+        const isPitch = this.analysers.indexOf(analyser) === 1
+        if (isPitch && this.pitchSound) buffer.set(this.pitchSound(buffer.length))
+        else buffer.fill(this.micSample)
+      },
       connect: (node: unknown) => node,
       disconnect: vi.fn(),
     }
+    this.analysers.push(analyser)
+    return analyser
+  }
+
+  createBiquadFilter() {
+    const filter = {
+      type: '',
+      frequency: { value: 0 },
+      Q: { value: 1 },
+      connect: (node: unknown) => node,
+      disconnect: vi.fn(),
+    }
+    this.filters.push(filter)
+    return filter
   }
 
   createGain() {

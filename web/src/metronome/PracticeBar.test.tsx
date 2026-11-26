@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { rememberMicExplained } from '../recording/microphone'
+import { changeSettings } from '../settings/settings'
 import { advanceTime, FakeAudioContext, FakeWorkletNode, stubMicrophone } from '../test/fakeAudio'
 import { Metronome } from './metronome'
 import { GET_READY_SECONDS, PracticeBar } from './PracticeBar'
@@ -29,6 +30,11 @@ async function pressStart() {
 
 async function pressButton(name: string) {
   await act(async () => screen.getByRole('button', { name }).click())
+}
+
+// A steady tone, as the pitch branch would hear it
+function tone(hz: number, length: number) {
+  return Float32Array.from({ length }, (_, i) => 0.3 * Math.sin((2 * Math.PI * hz * i) / 48000))
 }
 
 function micLabel() {
@@ -340,6 +346,31 @@ describe('PracticeBar', () => {
       expect(lit()).toHaveLength(0)
       FakeAudioContext.last!.micSample = 1
       await waitFor(() => expect(lit()).toHaveLength(5))
+    })
+
+    it('shows the written note it hears: a sounding B♭ is a G on the alto sheet', async () => {
+      render(<PracticeBar />)
+      await pressStart()
+      FakeAudioContext.last!.pitchSound = (length) => tone(466.16, length)
+      expect(await screen.findByText('G')).toBeInTheDocument()
+      expect(screen.getByText('In tune')).toBeInTheDocument()
+    })
+
+    it('says when the note is sharp', async () => {
+      render(<PracticeBar />)
+      await pressStart()
+      FakeAudioContext.last!.pitchSound = (length) => tone(466.16 * 2 ** (25 / 1200), length)
+      expect(await screen.findByText('25¢ sharp')).toBeInTheDocument()
+    })
+
+    it('hides the note when it is switched off in settings', async () => {
+      changeSettings({ showNote: false })
+      render(<PracticeBar />)
+      await pressStart()
+      FakeAudioContext.last!.pitchSound = (length) => tone(466.16, length)
+      FakeAudioContext.last!.micSample = 0.5
+      await waitFor(() => expect(document.querySelectorAll('.mic-level span.on').length).toBeGreaterThan(0))
+      expect(screen.queryByText('G')).not.toBeInTheDocument()
     })
 
     it('says how to fix a blocked mic, without starting', async () => {

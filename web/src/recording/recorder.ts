@@ -12,6 +12,22 @@ type Batch = { frame: number; samples: Float32Array }
 // Served from public/, see capture-processor.js
 export const CAPTURE_PROCESSOR_URL = `${import.meta.env.BASE_URL}capture-processor.js`
 
+// Before listening for pitch, the sound above this is filtered out, so the
+// metronome clicks (2,500 and 3,500 Hz) don't get read as notes.
+// Measured in Chrome with 4 filters: the clicks drop by 27 and 48 dB, normal
+// alto notes (up to about 830 Hz) by under 1 dB, and the top altissimo note
+// (about 1,400 Hz) by 5 dB, which is still plenty to read its pitch.
+export const PITCH_FILTER_HZ = 1800
+// Several filters in a row cut much more steeply than one: the clicks are only
+// a little above the cut-off, and one filter alone turns them down too little
+export const PITCH_FILTER_STAGES = 4
+// Web Audio sets this filter's sharpness in decibels: -3 dB is a flat filter
+// that doesn't boost the notes just below the cut-off
+const FLAT_FILTER_Q_DB = -3.01
+// About 21 ms of sound for each pitch reading: long enough for the lowest alto
+// note (about 7 ms per wave), short enough to keep up with fast runs
+export const PITCH_SLICE_LENGTH = 1024
+
 // A worklet can only be loaded once per audio clock: loading it again fails
 const loaded = new WeakMap<object, Promise<void>>()
 
@@ -23,19 +39,27 @@ export class Recorder {
   private readonly source: AudioNode
   private readonly analyser: AnalyserNode
   private readonly capture: AudioWorkletNode
-  private readonly sampleRate: number
+  private readonly pitchBranch: AudioNode[]
+  private readonly pitchAnalyser: AnalyserNode
+  private readonly pitchSlice: Float32Array<ArrayBuffer>
+  readonly sampleRate: number
 
   private constructor(
     stream: MediaStream,
     source: AudioNode,
     analyser: AnalyserNode,
     capture: AudioWorkletNode,
+    pitchBranch: AudioNode[],
+    pitchAnalyser: AnalyserNode,
     sampleRate: number,
   ) {
     this.stream = stream
     this.source = source
     this.analyser = analyser
     this.capture = capture
+    this.pitchBranch = pitchBranch
+    this.pitchAnalyser = pitchAnalyser
+    this.pitchSlice = new Float32Array(pitchAnalyser.fftSize)
     this.sampleRate = sampleRate
     this.levelBuffer = new Float32Array(analyser.fftSize)
     capture.port.onmessage = (event: MessageEvent<Batch>) => {
@@ -62,7 +86,27 @@ export class Recorder {
     // Joined up to the speakers only so every browser keeps it running.
     // The capture step outputs silence, so the player never hears themself.
     source.connect(analyser).connect(capture).connect(context.destination)
-    return new Recorder(stream, source, analyser, capture, context.sampleRate)
+
+    // A second, filtered copy for finding the pitch. The recording keeps the
+    // full sound, so later steps can still use the clicks' timing if needed.
+    const filters = Array.from({ length: PITCH_FILTER_STAGES }, () => {
+      const filter = context.createBiquadFilter()
+      filter.type = 'lowpass'
+      filter.frequency.value = PITCH_FILTER_HZ
+      filter.Q.value = FLAT_FILTER_Q_DB
+      return filter
+    })
+    const pitchAnalyser = context.createAnalyser()
+    pitchAnalyser.fftSize = PITCH_SLICE_LENGTH
+    // Silent, and joined to the speakers only so every browser keeps it running
+    const mute = context.createGain()
+    mute.gain.value = 0
+    const branch: AudioNode[] = [...filters, pitchAnalyser, mute]
+    let last: AudioNode = source
+    for (const node of branch) last = last.connect(node)
+    mute.connect(context.destination)
+
+    return new Recorder(stream, source, analyser, capture, branch, pitchAnalyser, context.sampleRate)
   }
 
   // How loud the microphone is right now, from 0 (silent) to 1 (very loud)
@@ -77,6 +121,12 @@ export class Recorder {
     return Math.min(1, Math.max(0, (decibels + 60) / 60))
   }
 
+  // The latest ~21 ms of sound, with the clicks filtered out, for finding the pitch
+  pitchSound(): Float32Array {
+    this.pitchAnalyser.getFloatTimeDomainData(this.pitchSlice)
+    return this.pitchSlice
+  }
+
   // Stops recording and frees the microphone (the browser's mic light goes off).
   // The last few milliseconds (under one batch, about 21 ms) aren't included.
   stop(): Recording {
@@ -86,6 +136,7 @@ export class Recorder {
       this.source.disconnect()
       this.analyser.disconnect()
       this.capture.disconnect()
+      for (const node of this.pitchBranch) node.disconnect()
       for (const track of this.stream.getTracks()) track.stop()
     }
     return joinBatches(this.batches, this.sampleRate)

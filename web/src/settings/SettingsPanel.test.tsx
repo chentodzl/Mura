@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { getSettings } from './settings'
 import { SettingsPanel } from './SettingsPanel'
 
 function gear() {
@@ -59,5 +60,17 @@ describe('SettingsPanel', () => {
     render(<SettingsPanel />)
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('has the note display switched on by default', async () => {
+    await renderOpen()
+    expect(screen.getByRole('switch', { name: /show the note you play/i })).toBeChecked()
+  })
+
+  it('switches the note display off, and remembers it', async () => {
+    const user = await renderOpen()
+    await user.click(screen.getByRole('switch', { name: /show the note you play/i }))
+    expect(screen.getByRole('switch', { name: /show the note you play/i })).not.toBeChecked()
+    expect(getSettings().showNote).toBe(false)
   })
 })

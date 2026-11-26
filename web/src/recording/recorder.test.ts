@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeAudioContext, fakeMicStream, FakeWorkletNode } from '../test/fakeAudio'
-import { CAPTURE_PROCESSOR_URL, joinBatches, Recorder } from './recorder'
+import {
+  CAPTURE_PROCESSOR_URL,
+  joinBatches,
+  PITCH_FILTER_HZ,
+  PITCH_FILTER_STAGES,
+  PITCH_SLICE_LENGTH,
+  Recorder,
+} from './recorder'
 
 let context: FakeAudioContext
 
@@ -79,6 +86,32 @@ describe('Recorder', () => {
     expect(recorder.level()).toBeCloseTo(0)
     context.micSample = 0.0316 // about -30 dB, halfway
     expect(recorder.level()).toBeCloseTo(0.5, 1)
+  })
+
+  it('filters the clicks out of the sound used for pitch, with flat filters', async () => {
+    await startRecorder()
+    expect(context.filters).toHaveLength(PITCH_FILTER_STAGES)
+    for (const filter of context.filters) {
+      expect(filter.type).toBe('lowpass')
+      expect(filter.frequency.value).toBe(PITCH_FILTER_HZ)
+      expect(filter.Q.value).toBeCloseTo(-3.01)
+    }
+    expect(PITCH_FILTER_HZ).toBeLessThan(2500) // the lower click
+    expect(PITCH_FILTER_HZ).toBeGreaterThan(1400) // the top altissimo note
+  })
+
+  it('gives the latest slice of filtered sound for pitch', async () => {
+    const recorder = await startRecorder()
+    context.pitchSound = (length) => new Float32Array(length).fill(0.25)
+    const slice = recorder.pitchSound()
+    expect(slice).toHaveLength(PITCH_SLICE_LENGTH)
+    expect(slice[0]).toBe(0.25)
+  })
+
+  it('takes the filters apart on Stop', async () => {
+    const recorder = await startRecorder()
+    recorder.stop()
+    for (const filter of context.filters) expect(filter.disconnect).toHaveBeenCalled()
   })
 
   it('reports 0 once stopped', async () => {

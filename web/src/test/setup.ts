@@ -4,6 +4,7 @@ import '@testing-library/jest-dom/vitest'
 import 'fake-indexeddb/auto'
 import { cleanup } from '@testing-library/react'
 import { afterEach } from 'vitest'
+import { resetSettings } from '../settings/settings'
 import { clearOpenSheet } from '../storage/openSheet'
 
 // Clear the page and saved sheet between tests so one test can't affect the next
@@ -11,4 +12,5 @@ afterEach(async () => {
   cleanup()
   await clearOpenSheet()
   localStorage.clear()
+  resetSettings()
 })

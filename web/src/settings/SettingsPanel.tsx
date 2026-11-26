@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { changeSettings, useSettings } from './settings'
 
 // A settings drawer that slides in from the left. It starts closed every time
 // the page loads and only opens when the player taps the gear.
 export function SettingsPanel() {
   const [open, setOpen] = useState(false)
+  const settings = useSettings()
   const gearRef = useRef<HTMLButtonElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
 
@@ -77,6 +79,19 @@ export function SettingsPanel() {
                 <option value="alto">Alto saxophone</option>
               </select>
               <small>More saxophones are coming later.</small>
+            </label>
+
+            <label className="settings-row settings-switch">
+              <span className="settings-switch-top">
+                <span>Show the note you play</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={settings.showNote}
+                  onChange={(event) => changeSettings({ showNote: event.target.checked })}
+                />
+              </span>
+              <small>While practising, shows each note and whether it’s sharp or flat.</small>
             </label>
           </aside>
         </>,

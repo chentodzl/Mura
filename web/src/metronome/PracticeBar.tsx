@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { MicDialog, type MicDialogKind } from '../recording/MicDialog'
 import { MicDisplay, type MicState } from '../recording/MicDisplay'
 import { micExplained, openMicrophone, rememberMicExplained } from '../recording/microphone'
-import { Recorder, type Recording } from '../recording/recorder'
+import { PITCH_SLICE_LENGTH, Recorder, type Recording } from '../recording/recorder'
+import { NoteSmoother, PitchReader } from '../pitch/pitchReader'
+import { useSettings } from '../settings/settings'
 import { Metronome, type Beat } from './metronome'
 import { TempoControl } from './TempoControl'
 import { clampTempo, DEFAULT_TEMPO } from './tempo'
@@ -50,6 +52,9 @@ export function PracticeBar({ beatsPerBar = 4, onTake }: Props) {
   const contextRef = useRef<AudioContext | null>(null)
   const metronomeRef = useRef<Metronome | null>(null)
   const recorderRef = useRef<Recorder | null>(null)
+  // Finds the note in the mic's sound; made fresh for each run
+  const pitchRef = useRef<{ reader: PitchReader; smoother: NoteSmoother } | null>(null)
+  const { showNote } = useSettings()
   const musicStartRef = useRef(0)
   const closedRef = useRef(false)
   const [running, setRunning] = useState(false)
@@ -74,6 +79,13 @@ export function PracticeBar({ beatsPerBar = 4, onTake }: Props) {
 
   const audioContext = useCallback(() => (contextRef.current ??= new AudioContext()), [])
   const micLevel = useCallback(() => recorderRef.current?.level() ?? 0, [])
+  const heardNote = useCallback(() => {
+    const recorder = recorderRef.current
+    if (!recorder) return null
+    pitchRef.current ??= { reader: new PitchReader(PITCH_SLICE_LENGTH), smoother: new NoteSmoother() }
+    const hz = pitchRef.current.reader.read(recorder.pitchSound(), recorder.sampleRate)
+    return pitchRef.current.smoother.update(hz, performance.now())
+  }, [])
   const closeDialog = useCallback(() => setDialog(null), [])
 
   function changeTempo(bpm: number) {
@@ -123,6 +135,7 @@ export function PracticeBar({ beatsPerBar = 4, onTake }: Props) {
         return
       }
       recorderRef.current = recorder
+      pitchRef.current = null // a new run starts without the last run's note
     } catch {
       stopTracks(result.stream)
       if (closedRef.current) return
@@ -196,7 +209,9 @@ export function PracticeBar({ beatsPerBar = 4, onTake }: Props) {
           {running ? 'Stop' : 'Start'}
         </button>
         {/* Sits to the right of Start/Stop, the same way */}
-        {mic && <MicDisplay state={mic} level={micLevel} />}
+        {mic && (
+          <MicDisplay state={mic} level={micLevel} note={showNote ? heardNote : undefined} />
+        )}
       </div>
 
       <div className="count-in" role="group" aria-labelledby="count-in-label">
