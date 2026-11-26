@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BEAT_ONE_HZ, CLICK_HZ } from '../metronome/metronome'
 import { FakeAudioContext, fakeMicStream, FakeWorkletNode } from '../test/fakeAudio'
 import {
   CAPTURE_PROCESSOR_URL,
@@ -88,16 +89,23 @@ describe('Recorder', () => {
     expect(recorder.level()).toBeCloseTo(0.5, 1)
   })
 
-  it('filters the clicks out of the sound used for pitch, with flat filters', async () => {
+  it('filters the clicks out of the sound used for pitch: flat low-pass filters', async () => {
     await startRecorder()
-    expect(context.filters).toHaveLength(PITCH_FILTER_STAGES)
-    for (const filter of context.filters) {
-      expect(filter.type).toBe('lowpass')
+    const lowpasses = context.filters.filter((filter) => filter.type === 'lowpass')
+    expect(lowpasses).toHaveLength(PITCH_FILTER_STAGES)
+    for (const filter of lowpasses) {
       expect(filter.frequency.value).toBe(PITCH_FILTER_HZ)
       expect(filter.Q.value).toBeCloseTo(-3.01)
     }
-    expect(PITCH_FILTER_HZ).toBeLessThan(2500) // the lower click
+    expect(PITCH_FILTER_HZ).toBeLessThan(CLICK_HZ)
     expect(PITCH_FILTER_HZ).toBeGreaterThan(1400) // the top altissimo note
+  })
+
+  it('then a notch right at each click pitch', async () => {
+    await startRecorder()
+    const notches = context.filters.filter((filter) => filter.type === 'notch')
+    expect(notches.map((notch) => notch.frequency.value)).toEqual([CLICK_HZ, BEAT_ONE_HZ])
+    for (const notch of notches) expect(notch.Q.value).toBe(1)
   })
 
   it('gives the latest slice of filtered sound for pitch', async () => {

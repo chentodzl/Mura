@@ -36,7 +36,7 @@ export const CLICK_HZ = 2500
 export const BEAT_ONE_HZ = 3500
 const CLICK_VOLUME = 0.6
 const BEAT_ONE_VOLUME = 1
-const CLICK_SECONDS = 0.03
+export const CLICK_SECONDS = 0.03
 // A soft start instead of an instant one. An instant start makes a "tick" that
 // spreads over every frequency, which the microphone could mistake for a note
 // starting. A 3 ms fade-in still sounds like a click but keeps its sound up high,

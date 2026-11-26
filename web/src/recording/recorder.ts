@@ -1,3 +1,5 @@
+import { BEAT_ONE_HZ, CLICK_HZ } from '../metronome/metronome'
+
 // Records the microphone on the metronome's audio clock
 
 // One take: the player's sound, and when on the audio clock it started
@@ -12,18 +14,28 @@ type Batch = { frame: number; samples: Float32Array }
 // Served from public/, see capture-processor.js
 export const CAPTURE_PROCESSOR_URL = `${import.meta.env.BASE_URL}capture-processor.js`
 
-// Before listening for pitch, the sound above this is filtered out, so the
-// metronome clicks (2,500 and 3,500 Hz) don't get read as notes.
-// Measured in Chrome with 4 filters: the clicks drop by 27 and 48 dB, normal
-// alto notes (up to about 830 Hz) by under 1 dB, and the top altissimo note
-// (about 1,400 Hz) by 5 dB, which is still plenty to read its pitch.
+// Before listening for pitch, the metronome clicks are filtered out of the
+// sound, so they can't disturb the note being read. Two steps:
+//
+// 1. Everything above this pitch is turned down (a low-pass filter). Normal alto
+//    notes lose under 1 dB, the top altissimo note (about 1,400 Hz) about 5 dB.
 export const PITCH_FILTER_HZ = 1800
-// Several filters in a row cut much more steeply than one: the clicks are only
-// a little above the cut-off, and one filter alone turns them down too little
+// Several filters in a row cut much more steeply than one
 export const PITCH_FILTER_STAGES = 4
 // Web Audio sets this filter's sharpness in decibels: -3 dB is a flat filter
 // that doesn't boost the notes just below the cut-off
-const FLAT_FILTER_Q_DB = -3.01
+export const FLAT_FILTER_Q_DB = -3.01
+//
+// 2. A notch cuts out a band right at each click's own pitch. The low-pass alone
+//    only turns the 2,500 Hz click down 27 dB, and the stress tests showed a
+//    loud metronome then knocks high notes off pitch, even into the wrong note.
+//    A speaker or a room changes how loud a click is, never its pitch, so the
+//    notch always lands on it. With both steps, the stress tests stay within
+//    5 cents even with clicks 30 dB louder than the note (see clickStress.test.ts).
+export const CLICK_NOTCHES_HZ = [CLICK_HZ, BEAT_ONE_HZ]
+// A wide notch (in Web Audio, a notch's Q is a plain number, not decibels).
+// Wider caught the clicks best; it costs the top altissimo note 3 dB more.
+export const CLICK_NOTCH_Q = 1
 // About 21 ms of sound for each pitch reading: long enough for the lowest alto
 // note (about 7 ms per wave), short enough to keep up with fast runs
 export const PITCH_SLICE_LENGTH = 1024
@@ -96,12 +108,19 @@ export class Recorder {
       filter.Q.value = FLAT_FILTER_Q_DB
       return filter
     })
+    const notches = CLICK_NOTCHES_HZ.map((hz) => {
+      const notch = context.createBiquadFilter()
+      notch.type = 'notch'
+      notch.frequency.value = hz
+      notch.Q.value = CLICK_NOTCH_Q
+      return notch
+    })
     const pitchAnalyser = context.createAnalyser()
     pitchAnalyser.fftSize = PITCH_SLICE_LENGTH
     // Silent, and joined to the speakers only so every browser keeps it running
     const mute = context.createGain()
     mute.gain.value = 0
-    const branch: AudioNode[] = [...filters, pitchAnalyser, mute]
+    const branch: AudioNode[] = [...filters, ...notches, pitchAnalyser, mute]
     let last: AudioNode = source
     for (const node of branch) last = last.connect(node)
     mute.connect(context.destination)
