@@ -30,6 +30,11 @@ export function SheetView({ file, onReady, onError }: Props) {
           autoResize: true, // re-draw when the screen turns or resizes
           backend: 'svg',
           drawTitle: true,
+          // Start new lines where the original does (MuseScore's line breaks), so the
+          // sheet looks like the musician's copy. A line too wide for a small screen
+          // still wraps, so nothing is cut off.
+          newSystemFromXML: true,
+          newSystemFromNewPageInXML: true,
         })
         await osmd.load(file, file.name)
         if (cancelled) return

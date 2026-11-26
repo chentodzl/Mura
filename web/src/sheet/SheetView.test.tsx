@@ -23,6 +23,15 @@ describe('SheetView', () => {
     expect(screen.queryByText('Loading sheet music…')).not.toBeInTheDocument()
   })
 
+  it("starts new lines where the original file does, instead of packing bars to fit", async () => {
+    render(<SheetView file={file} />)
+
+    await waitFor(() => expect(osmdMock.create).toHaveBeenCalled())
+    expect(osmdMock.create).toHaveBeenCalledWith(
+      expect.objectContaining({ newSystemFromXML: true, newSystemFromNewPageInXML: true }),
+    )
+  })
+
   it('shows an error when the file cannot be read', async () => {
     osmdMock.load.mockRejectedValue(new Error('not MusicXML'))
     render(<SheetView file={file} />)
