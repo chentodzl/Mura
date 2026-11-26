@@ -6,7 +6,7 @@ export type MicDialogKind = 'explain' | MicProblem
 const TEXT: Record<MicDialogKind, { title: string; body: string }> = {
   explain: {
     title: 'Murora needs to hear you play',
-    body: 'Your playing stays on this device and isn’t saved.',
+    body: 'Your playing stays on this device.',
   },
   blocked: {
     title: 'The microphone is off for Murora',

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MicDialog, type MicDialogKind } from '../recording/MicDialog'
 import { MicDisplay, type MicState } from '../recording/MicDisplay'
+import { TakeDisplay, type LastTake } from '../recording/TakeDisplay'
+import { encodeWav, takeFileName } from '../recording/wav'
 import { micExplained, openMicrophone, rememberMicExplained } from '../recording/microphone'
 import { PITCH_SLICE_LENGTH, Recorder, type Recording } from '../recording/recorder'
 import { NoteSmoother, PitchReader } from '../pitch/pitchReader'
@@ -39,14 +41,18 @@ export type Take = {
   musicStartTime: number // when the first beat after the count-in played
 }
 
+// Shorter than this (stopped during the get-ready pause, say) isn't worth keeping
+const SHORTEST_TAKE_SECONDS = 0.5
+
 type Props = {
   beatsPerBar?: number // from the sheet's time signature
+  sheetName?: string // the sheet's file name, to name saved takes
   onTake?: (take: Take) => void // after Stop, when the mic was listening
 }
 
 // The practice controls at the bottom of the sheet page, where they're easiest
 // to reach on an iPad on a music stand: tempo, Start, and the count-in.
-export function PracticeBar({ beatsPerBar = 4, onTake }: Props) {
+export function PracticeBar({ beatsPerBar = 4, sheetName = 'Murora', onTake }: Props) {
   // The metronome and the recorder share one audio clock, so every sound the
   // player makes can be lined up with every click
   const contextRef = useRef<AudioContext | null>(null)
@@ -56,6 +62,10 @@ export function PracticeBar({ beatsPerBar = 4, onTake }: Props) {
   const pitchRef = useRef<{ reader: PitchReader; smoother: NoteSmoother } | null>(null)
   const { showNote } = useSettings()
   const musicStartRef = useRef(0)
+  const startedAtRef = useRef<Date | null>(null) // when this run started, to name its take
+  // Only the last take is kept, in memory: Start replaces it, closing the sheet forgets it
+  const [lastTake, setLastTake] = useState<LastTake | null>(null)
+  const lastTakeUrlRef = useRef<string | null>(null)
   const closedRef = useRef(false)
   const [running, setRunning] = useState(false)
   const [tempo, setTempo] = useState(DEFAULT_TEMPO)
@@ -74,6 +84,7 @@ export function PracticeBar({ beatsPerBar = 4, onTake }: Props) {
       metronomeRef.current?.dispose()
       metronomeRef.current = null
       contextRef.current = null
+      if (lastTakeUrlRef.current) URL.revokeObjectURL(lastTakeUrlRef.current)
     }
   }, [])
 
@@ -154,6 +165,8 @@ export function PracticeBar({ beatsPerBar = 4, onTake }: Props) {
     const getReadySeconds = countInBars > 0 ? GET_READY_SECONDS : 0
     metronome.setTempo(tempo)
     metronome.setBeatsPerBar(beatsPerBar)
+    keepTake(null) // a new run replaces the last take
+    startedAtRef.current = new Date()
     musicStartRef.current = metronome.start({
       getReadySeconds,
       countInBars,
@@ -173,10 +186,28 @@ export function PracticeBar({ beatsPerBar = 4, onTake }: Props) {
     metronomeRef.current?.stop()
     const recorder = recorderRef.current
     recorderRef.current = null
-    if (recorder) onTake?.({ audio: recorder.stop(), musicStartTime: musicStartRef.current })
+    if (recorder) {
+      const audio = recorder.stop()
+      onTake?.({ audio, musicStartTime: musicStartRef.current })
+      const seconds = audio.samples.length / audio.sampleRate
+      if (seconds >= SHORTEST_TAKE_SECONDS) {
+        keepTake({
+          url: URL.createObjectURL(encodeWav(audio.samples, audio.sampleRate)),
+          seconds,
+          fileName: takeFileName(sheetName, startedAtRef.current ?? new Date()),
+        })
+      }
+    }
     setStage(null)
     setMic(null)
     setRunning(false)
+  }
+
+  // Frees the old take's memory before keeping the new one (or none)
+  function keepTake(take: LastTake | null) {
+    if (lastTakeUrlRef.current) URL.revokeObjectURL(lastTakeUrlRef.current)
+    lastTakeUrlRef.current = take?.url ?? null
+    setLastTake(take)
   }
 
   const shownBeat = stage && stage.kind !== 'get-ready' ? stage.beatInBar : null
@@ -209,8 +240,10 @@ export function PracticeBar({ beatsPerBar = 4, onTake }: Props) {
           {running ? 'Stop' : 'Start'}
         </button>
         {/* Sits to the right of Start/Stop, the same way */}
-        {mic && (
+        {mic ? (
           <MicDisplay state={mic} level={micLevel} note={showNote ? heardNote : undefined} />
+        ) : (
+          lastTake && <TakeDisplay take={lastTake} />
         )}
       </div>
 

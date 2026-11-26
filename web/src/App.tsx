@@ -150,7 +150,7 @@ function App() {
             />
           </main>
           {/* A new sheet gets a fresh bar, so the clicks stop when another file opens */}
-          <PracticeBar key={openCount} beatsPerBar={beatsPerBar} />
+          <PracticeBar key={openCount} beatsPerBar={beatsPerBar} sheetName={file.name} />
         </>
       ) : (
         <main className="app-main">

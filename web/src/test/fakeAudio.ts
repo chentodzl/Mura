@@ -149,3 +149,19 @@ export function stubMicrophone(answer: 'allow' | string = 'allow') {
   vi.stubGlobal('AudioWorkletNode', FakeWorkletNode)
   return { getUserMedia, track, stream }
 }
+
+// The test page can't make file links (blob: URLs) or play sound, so these stand in
+export function stubTakeFiles() {
+  let made = 0
+  const createObjectURL = vi.fn((_blob: Blob) => `blob:take-${++made}`)
+  const revokeObjectURL = vi.fn()
+  Object.assign(URL, { createObjectURL, revokeObjectURL })
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+    this.dispatchEvent(new Event('play'))
+    return Promise.resolve()
+  })
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) {
+    this.dispatchEvent(new Event('pause'))
+  })
+  return { createObjectURL, revokeObjectURL }
+}

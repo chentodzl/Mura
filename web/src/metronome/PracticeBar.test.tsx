@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { rememberMicExplained } from '../recording/microphone'
 import { changeSettings } from '../settings/settings'
-import { advanceTime, FakeAudioContext, FakeWorkletNode, stubMicrophone } from '../test/fakeAudio'
+import {
+  advanceTime,
+  FakeAudioContext,
+  FakeWorkletNode,
+  stubMicrophone,
+  stubTakeFiles,
+} from '../test/fakeAudio'
 import { Metronome } from './metronome'
 import { GET_READY_SECONDS, PracticeBar } from './PracticeBar'
 
@@ -373,6 +379,52 @@ describe('PracticeBar', () => {
       expect(screen.queryByText('G')).not.toBeInTheDocument()
     })
 
+    it('keeps the take after Stop, to listen to or save, named after the sheet', async () => {
+      const files = stubTakeFiles()
+      render(<PracticeBar sheetName="Hw1 Scales.mxl" />)
+      await pressStart()
+      FakeWorkletNode.last!.send(0, Array(96000).fill(0.1)) // 2 seconds at 48,000 a second
+      await pressButton('Stop')
+
+      expect(screen.getByText('Last take · 0:02')).toBeInTheDocument()
+      const save = screen.getByRole('link', { name: 'Save' })
+      expect(save.getAttribute('download')).toMatch(/^Hw1 Scales, \d+ \w+ \d+\.\d\d [ap]m\.wav$/)
+      const wav = files.createObjectURL.mock.calls[0][0]
+      expect(wav.type).toBe('audio/wav')
+      expect(wav.size).toBe(44 + 96000 * 2)
+    })
+
+    it('replaces the last take when Start is pressed again, and frees its memory', async () => {
+      const files = stubTakeFiles()
+      render(<PracticeBar />)
+      await pressStart()
+      FakeWorkletNode.last!.send(0, Array(48000).fill(0.1))
+      await pressButton('Stop')
+      await pressStart()
+
+      expect(screen.queryByText(/Last take/)).not.toBeInTheDocument()
+      expect(files.revokeObjectURL).toHaveBeenCalledWith('blob:take-1')
+    })
+
+    it('keeps no take when stopped almost straight away', async () => {
+      stubTakeFiles()
+      render(<PracticeBar />)
+      await pressStart()
+      FakeWorkletNode.last!.send(0, Array(4800).fill(0.1)) // a tenth of a second
+      await pressButton('Stop')
+      expect(screen.queryByText(/Last take/)).not.toBeInTheDocument()
+    })
+
+    it('forgets the take when the sheet closes', async () => {
+      const files = stubTakeFiles()
+      const { unmount } = render(<PracticeBar />)
+      await pressStart()
+      FakeWorkletNode.last!.send(0, Array(48000).fill(0.1))
+      await pressButton('Stop')
+      unmount()
+      expect(files.revokeObjectURL).toHaveBeenCalledWith('blob:take-1')
+    })
+
     it('says how to fix a blocked mic, without starting', async () => {
       mic = stubMicrophone('NotAllowedError')
       render(<PracticeBar />)
@@ -395,6 +447,7 @@ describe('PracticeBar', () => {
       expect(micLabel()).toBe('Mic off')
       await pressButton('Stop')
       expect(onTake).not.toHaveBeenCalled()
+      expect(screen.queryByText(/Last take/)).not.toBeInTheDocument()
     })
 
     it.each([

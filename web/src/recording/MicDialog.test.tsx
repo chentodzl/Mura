@@ -26,6 +26,11 @@ describe('MicDialog', () => {
     expect(buttons.filter((button) => button.classList.contains('is-main'))).toHaveLength(1)
   })
 
+  it('says the playing stays on this device (it can now be saved, by the player)', () => {
+    show('explain')
+    expect(screen.getByText('Your playing stays on this device.')).toBeInTheDocument()
+  })
+
   it('tells a blocked player where to allow the mic, without app-specific steps', () => {
     show('blocked')
     expect(screen.getByText('Allow the microphone for this site in your browser’s settings.')).toBeInTheDocument()

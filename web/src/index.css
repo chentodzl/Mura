@@ -636,6 +636,75 @@ a {
   }
 }
 
+/* The last take, beside Start after Stop: its length, Listen and Save */
+.take-display {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 0.9rem);
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.take-label {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.take-buttons {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.take-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.take-button:hover {
+  background: var(--color-accent-soft);
+}
+
+.take-button:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.take-icon {
+  color: var(--color-accent-strong);
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+.take-progress {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.take-progress span {
+  display: block;
+  height: 100%;
+  background: var(--color-accent);
+}
+
 /* Asking for the microphone: a card just above the practice bar, near Start */
 .mic-backdrop {
   position: fixed;
@@ -795,8 +864,20 @@ a {
   }
 
   /* A narrower note and meter, so they fit beside Stop on small phones */
-  .mic-display {
+  .mic-display,
+  .take-display {
     left: calc(100% + 0.6rem);
+  }
+
+  /* Icons only for Listen and Save, so they fit beside Start */
+  .take-text {
+    display: none;
+  }
+
+  .take-button {
+    justify-content: center;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
   }
 
   .note-meter {
