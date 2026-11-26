@@ -34,6 +34,11 @@ export const BEAT_ONE_HZ = 3500
 const CLICK_VOLUME = 0.6
 const BEAT_ONE_VOLUME = 1
 const CLICK_SECONDS = 0.03
+// A soft start instead of an instant one. An instant start makes a "tick" that
+// spreads over every frequency, which the microphone could mistake for a note
+// starting. A 3 ms fade-in still sounds like a click but keeps its sound up high,
+// where it can be filtered out of the player's notes.
+export const CLICK_FADE_IN_SECONDS = 0.003
 
 type BookedBeat = Beat & { time: number }
 
@@ -153,9 +158,13 @@ export class Metronome {
     const tone = context.createOscillator()
     tone.frequency.value = beatOne ? BEAT_ONE_HZ : CLICK_HZ
 
-    // Starts loud and fades out fast, which sounds like a click rather than a beep
+    // Fades in very fast, then out fast, which sounds like a click rather than a beep
     const volume = context.createGain()
-    volume.gain.setValueAtTime(beatOne ? BEAT_ONE_VOLUME : CLICK_VOLUME, beat.time)
+    volume.gain.setValueAtTime(0, beat.time)
+    volume.gain.linearRampToValueAtTime(
+      beatOne ? BEAT_ONE_VOLUME : CLICK_VOLUME,
+      beat.time + CLICK_FADE_IN_SECONDS,
+    )
     volume.gain.exponentialRampToValueAtTime(0.001, beat.time + CLICK_SECONDS)
 
     tone.connect(volume).connect(this.output)

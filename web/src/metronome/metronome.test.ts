@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { advanceTime, FakeAudioContext } from '../test/fakeAudio'
-import { BEAT_ONE_HZ, CLICK_HZ, Metronome, type AudioContextLike, type Beat } from './metronome'
+import { BEAT_ONE_HZ, CLICK_FADE_IN_SECONDS, CLICK_HZ, Metronome, type AudioContextLike, type Beat } from './metronome'
 
 let context: FakeAudioContext
 
@@ -114,6 +114,19 @@ describe('Metronome', () => {
     advanceTime(context, 2.9) // six beats: two bars of 3
     const bar = [BEAT_ONE_HZ, CLICK_HZ, CLICK_HZ]
     expect(context.clicks.map((click) => click.hz)).toEqual([...bar, ...bar])
+  })
+
+  it('fades each click in over a few milliseconds instead of starting it suddenly', () => {
+    const metronome = makeMetronome(120)
+    metronome.start()
+    // outputs[0] carries the whole run; outputs[1] is the first click's own volume
+    const { gain } = context.outputs[1] as unknown as {
+      gain: Record<string, ReturnType<typeof vi.fn>>
+    }
+    expect(gain.setValueAtTime).toHaveBeenCalledWith(0, 0.05)
+    expect(gain.linearRampToValueAtTime).toHaveBeenCalledWith(1, 0.05 + CLICK_FADE_IN_SECONDS)
+    expect(CLICK_FADE_IN_SECONDS).toBeGreaterThanOrEqual(0.002)
+    expect(CLICK_FADE_IN_SECONDS).toBeLessThanOrEqual(0.005)
   })
 
   it('counts in for the chosen bars, then keeps going', () => {
