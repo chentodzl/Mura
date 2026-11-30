@@ -335,23 +335,25 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
       </div>
 
       <main className="app-main app-main--wide review-main">
-        {view === 'scanned' ? (
-          <>
-            <ReviewSheet
-              xml={xml}
-              marks={marks}
-              selectedBars={selectedBars}
-              labels={labels}
-              selectedNote={note ? noteKey(note) : null}
-              onBarTap={tapBar}
-              onNoteTap={(ref) => {
-                setNote(ref)
-                setRestDraft(null)
-              }}
-            />
-            <p className="review-hint">Tap a note to change it, or tap any bar to choose how strictly it’s checked.</p>
-          </>
-        ) : (
+        {/* The scanned music stays drawn while the original shows, so switching back
+            is instant and lands on the same bar instead of redrawing from the top */}
+        <div hidden={view !== 'scanned'}>
+          <ReviewSheet
+            visible={view === 'scanned'}
+            xml={xml}
+            marks={marks}
+            selectedBars={selectedBars}
+            labels={labels}
+            selectedNote={note ? noteKey(note) : null}
+            onBarTap={tapBar}
+            onNoteTap={(ref) => {
+              setNote(ref)
+              setRestDraft(null)
+            }}
+          />
+          <p className="review-hint">Tap a note to change it, or tap any bar to choose how strictly it’s checked.</p>
+        </div>
+        {view === 'original' && (
           <>
             <OriginalPages pages={pages} boxes={boxes} marks={marks} selectedBars={selectedBars} onBarTap={tapBar} />
             <p className="review-hint">Your page as you brought it in. Fixes are made on the scanned version.</p>

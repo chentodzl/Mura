@@ -13,6 +13,7 @@ export type BarMark = 'unsure' | 'done'
 
 type Props = {
   xml: string
+  visible?: boolean // false while the original pages show instead (the drawing is kept)
   marks: Map<number, BarMark>
   selectedBars: number[]
   labels: Map<number, string> // checking level shown above a bar, when not "Check everything"
@@ -23,11 +24,21 @@ type Props = {
 
 const EMPTY: SheetLayout = { bars: new Map(), notes: new Map() }
 
-export function ReviewSheet({ xml, marks, selectedBars, labels, selectedNote, onBarTap, onNoteTap }: Props) {
+export function ReviewSheet({
+  xml,
+  visible = true,
+  marks,
+  selectedBars,
+  labels,
+  selectedNote,
+  onBarTap,
+  onNoteTap,
+}: Props) {
   const wrapperRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const osmdRef = useRef<OpenSheetMusicDisplay | null>(null)
   const docRef = useRef<Document>(parseScore(xml))
+  const drawnXml = useRef<string | null>(null)
   const [layout, setLayout] = useState<SheetLayout>(EMPTY)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
 
@@ -41,8 +52,11 @@ export function ReviewSheet({ xml, marks, selectedBars, labels, selectedNote, on
     setLayout(readLayout(osmdRef.current as unknown as OsmdLike, docRef.current, wrapper))
   }, [])
 
-  // Draw the music, and again after every edit, keeping the page where it was
+  // Draw the music, and again after every edit, keeping the page where it was.
+  // A fix made while hidden is drawn once the music shows again (OSMD can't lay
+  // out music it can't see).
   useEffect(() => {
+    if (!visible || drawnXml.current === xml) return
     let cancelled = false
     docRef.current = parseScore(xml)
     ;(async () => {
@@ -66,6 +80,7 @@ export function ReviewSheet({ xml, marks, selectedBars, labels, selectedNote, on
         if (cancelled) return
         osmdRef.current.render()
         window.scrollTo(0, scrollY)
+        drawnXml.current = xml
         measure()
         setStatus('ready')
       } catch {
@@ -75,18 +90,22 @@ export function ReviewSheet({ xml, marks, selectedBars, labels, selectedNote, on
     return () => {
       cancelled = true
     }
-  }, [xml, measure])
+  }, [xml, visible, measure])
 
   useEffect(() => () => osmdRef.current?.destroy(), [])
 
   // Bring the selected bar into view, above the panel at the bottom of the screen.
-  // Glide when only the selection changed; jump after a redraw, which would
-  // otherwise stop the glide halfway.
+  // Glide when only the selection changed; jump after a redraw (which would
+  // otherwise stop the glide halfway) or when switching back from the original.
   const first = selectedBars[0]
   const lastLayout = useRef(layout)
+  const wasVisible = useRef(visible)
   useLayoutEffect(() => {
     const redrawn = lastLayout.current !== layout
+    const shown = visible && !wasVisible.current
     lastLayout.current = layout
+    wasVisible.current = visible
+    if (!visible) return
     const box = first ? layout.bars.get(first) : undefined
     const wrapper = wrapperRef.current
     if (!box || !wrapper) return
@@ -95,10 +114,10 @@ export function ReviewSheet({ xml, marks, selectedBars, labels, selectedNote, on
     if (top < 80 || top + box.height > visibleBottom) {
       window.scrollTo({
         top: window.scrollY + top - window.innerHeight * 0.2,
-        behavior: redrawn ? 'auto' : 'smooth',
+        behavior: redrawn || shown ? 'auto' : 'smooth',
       })
     }
-  }, [first, layout])
+  }, [first, layout, visible])
 
   function tap(event: MouseEvent<HTMLDivElement>) {
     const noteElement = (event.target as Element).closest('[data-note]')

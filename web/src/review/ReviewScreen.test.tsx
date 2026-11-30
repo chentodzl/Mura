@@ -11,6 +11,7 @@ import { noteName, parseScore } from './scoreEdit'
 vi.mock('./ReviewSheet', () => ({
   ReviewSheet: (props: {
     xml: string
+    visible?: boolean
     marks: Map<number, string>
     labels: Map<number, string>
     selectedBars: number[]
@@ -31,6 +32,7 @@ vi.mock('./ReviewSheet', () => ({
         <output data-testid="marks">{JSON.stringify([...props.marks])}</output>
         <output data-testid="labels">{JSON.stringify([...props.labels])}</output>
         <output data-testid="selected">{JSON.stringify(props.selectedBars)}</output>
+        <output data-testid="visible">{String(props.visible)}</output>
       </div>
     )
   },
@@ -157,6 +159,19 @@ describe('ReviewScreen', () => {
     expect(show.getByRole('button', { name: 'Original', pressed: false })).toBeInTheDocument()
     // The whole-piece setting stays at the top
     expect(panel().queryByRole('combobox')).not.toBeInTheDocument()
+  })
+
+  it('keeps the scanned music drawn while the original shows, so switching back is instant', async () => {
+    const { user } = setup()
+    const sheet = screen.getByTestId('visible')
+    await user.click(screen.getByRole('button', { name: 'Original' }))
+
+    expect(screen.getByTestId('visible')).toBe(sheet) // the same drawing, not a new one
+    expect(sheet).toHaveTextContent('false')
+    expect(sheet).not.toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Scanned' }))
+    expect(sheet).toHaveTextContent('true')
+    expect(sheet).toBeVisible()
   })
 
   it('keeps the same bar selected when switching views', async () => {

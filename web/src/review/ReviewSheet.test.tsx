@@ -55,6 +55,31 @@ describe('ReviewSheet', () => {
     expect(osmdMock.create).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps its drawing while hidden, so showing it again needs no redraw', async () => {
+    const { rerender, props } = setup()
+    await waitFor(() => expect(osmdMock.render).toHaveBeenCalledTimes(1))
+
+    rerender(<ReviewSheet xml={XML} {...props} visible={false} />)
+    rerender(<ReviewSheet xml={XML} {...props} visible />)
+
+    expect(osmdMock.render).toHaveBeenCalledTimes(1)
+    expect(osmdMock.destroy).not.toHaveBeenCalled()
+  })
+
+  it('draws a fix made while hidden once it shows again', async () => {
+    const { rerender, props } = setup()
+    await waitFor(() => expect(osmdMock.render).toHaveBeenCalledTimes(1))
+    const edited = XML.replace('<measure number="1"/>', '<measure number="1"><note/></measure>')
+
+    rerender(<ReviewSheet xml={edited} {...props} visible={false} />)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(osmdMock.render).toHaveBeenCalledTimes(1) // OSMD can't lay out hidden music
+
+    rerender(<ReviewSheet xml={edited} {...props} visible />)
+    await waitFor(() => expect(osmdMock.render).toHaveBeenCalledTimes(2))
+    expect(osmdMock.load).toHaveBeenLastCalledWith(edited)
+  })
+
   it('a tap on a marked note picks that note', async () => {
     const { onNoteTap, onBarTap } = setup()
     await waitFor(() => expect(osmdMock.render).toHaveBeenCalled())
