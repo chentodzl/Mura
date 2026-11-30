@@ -8,10 +8,11 @@ export const osmdMock = {
   load: vi.fn<(content: unknown, title?: string) => Promise<object>>(),
   render: vi.fn(),
   destroy: vi.fn(),
-  // The layout settings, with OSMD's paper-like page margins as the starting values
-  rules: { PageTopMargin: 5, PageBottomMargin: 5 },
+  // The layout settings, starting as OSMD's own: paper-like page margins, and the "3"
+  // of a triplet hidden after two alike in a row
+  rules: { PageTopMargin: 5, PageBottomMargin: 5, TupletNumberLimitConsecutiveRepetitions: true },
   reset() {
-    this.rules = { PageTopMargin: 5, PageBottomMargin: 5 }
+    this.rules = { PageTopMargin: 5, PageBottomMargin: 5, TupletNumberLimitConsecutiveRepetitions: true }
     this.create.mockReset()
     this.load.mockReset().mockResolvedValue({})
     this.render.mockReset()

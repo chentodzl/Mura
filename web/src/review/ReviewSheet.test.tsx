@@ -37,7 +37,11 @@ describe('ReviewSheet', () => {
     expect(osmdMock.create).toHaveBeenCalledWith(
       expect.objectContaining({ newSystemFromXML: true, newPageFromXML: true, drawTitle: true }),
     )
-    expect(osmdMock.rules).toMatchObject({ PageTopMargin: 1, PageBottomMargin: 0 })
+    expect(osmdMock.rules).toMatchObject({
+      PageTopMargin: 1,
+      PageBottomMargin: 0,
+      TupletNumberLimitConsecutiveRepetitions: false, // every triplet shows its 3
+    })
   })
 
   it('draws again after an edit, with the same drawing', async () => {

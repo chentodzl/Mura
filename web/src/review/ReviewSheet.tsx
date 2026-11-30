@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { labelPages } from '../sheet/pageLabels'
+import { applySheetRules } from '../sheet/sheetRules'
 import { barAt, parseNoteKey, readLayout, type OsmdLike, type SheetLayout } from './osmdLayout'
 import { parseScore, type NoteRef } from './scoreEdit'
 
@@ -57,8 +58,7 @@ export function ReviewSheet({ xml, marks, selectedBars, labels, selectedNote, on
             newPageFromXML: true,
             onRender: measure,
           })
-          osmd.EngravingRules.PageTopMargin = 1
-          osmd.EngravingRules.PageBottomMargin = 0
+          applySheetRules(osmd.EngravingRules)
           osmdRef.current = osmd
         }
         const scrollY = window.scrollY

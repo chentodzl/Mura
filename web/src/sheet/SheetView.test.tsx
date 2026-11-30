@@ -40,6 +40,14 @@ describe('SheetView', () => {
     expect(osmdMock.rules.PageBottomMargin).toBe(0)
   })
 
+  it('shows the "3" on every triplet, like the printed exercise', async () => {
+    render(<SheetView file={file} />)
+    await waitFor(() => expect(osmdMock.load).toHaveBeenCalled())
+
+    // OSMD's own rule hides it after two alike in a row
+    expect(osmdMock.rules.TupletNumberLimitConsecutiveRepetitions).toBe(false)
+  })
+
   it('labels the pages each time the sheet is drawn', async () => {
     render(<SheetView file={file} />)
     await waitFor(() => expect(osmdMock.create).toHaveBeenCalled())

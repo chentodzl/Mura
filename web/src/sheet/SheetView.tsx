@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { beatsPerBar, DEFAULT_BEATS_PER_BAR } from './beatsPerBar'
 import { labelPages } from './pageLabels'
+import { applySheetRules } from './sheetRules'
 
 type Status = 'loading' | 'ready' | 'error'
 
@@ -44,11 +45,7 @@ export function SheetView({ file, onReady, onError }: Props) {
           newPageFromXML: true,
           onRender: () => labelPages(container),
         })
-        // OSMD leaves paper-sized margins at the top and bottom of each page, which
-        // made a page turn look like a whole new sheet. Trim them so the gap is only
-        // a little bigger than between two lines.
-        osmd.EngravingRules.PageTopMargin = 1
-        osmd.EngravingRules.PageBottomMargin = 0
+        applySheetRules(osmd.EngravingRules)
         await osmd.load(file, file.name)
         if (cancelled) return
         osmd.render()
