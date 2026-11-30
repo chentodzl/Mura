@@ -8,6 +8,7 @@ import { labelPages } from '../sheet/pageLabels'
 import { applySheetRules } from '../sheet/sheetRules'
 import { barAt, parseNoteKey, readLayout, type OsmdLike, type SheetLayout } from './osmdLayout'
 import { parseScore, type NoteRef } from './scoreEdit'
+import { scrollToAnchor, topBar, type Anchor, type BarPlace, type TopBarReader } from './viewAnchor'
 
 export type BarMark = 'unsure' | 'done'
 
@@ -20,6 +21,8 @@ type Props = {
   selectedNote: string | null
   onBarTap: (bar: number) => void
   onNoteTap: (ref: NoteRef) => void
+  landOn?: Anchor | null // the bar that was at the top of the original pages, to show again at
+  topBarRef?: TopBarReader // filled in so the review screen can ask which bar is at the top
 }
 
 const EMPTY: SheetLayout = { bars: new Map(), notes: new Map() }
@@ -33,6 +36,8 @@ export function ReviewSheet({
   selectedNote,
   onBarTap,
   onNoteTap,
+  landOn,
+  topBarRef,
 }: Props) {
   const wrapperRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -94,18 +99,48 @@ export function ReviewSheet({
 
   useEffect(() => () => osmdRef.current?.destroy(), [])
 
-  // Bring the selected bar into view, above the panel at the bottom of the screen.
-  // Glide when only the selection changed; jump after a redraw (which would
-  // otherwise stop the glide halfway) or when switching back from the original.
+  // Where every drawn bar sits on screen right now
+  const places = useCallback((): BarPlace[] => {
+    const wrapper = wrapperRef.current
+    if (!wrapper) return []
+    const origin = wrapper.getBoundingClientRect().top
+    return [...layout.bars].map(([bar, box]) => ({ bar, top: origin + box.top, bottom: origin + box.top + box.height }))
+  }, [layout])
+
+  useEffect(() => {
+    if (!topBarRef || !visible) return
+    topBarRef.current = () => topBar(places())
+    return () => {
+      topBarRef.current = null
+    }
+  }, [topBarRef, visible, places])
+
+  // When switching back from the original, show the bar the player was looking at
+  // there, whichever bar is selected. Otherwise bring the selected bar into view,
+  // above the panel at the bottom of the screen: glide when only the selection
+  // changed; jump after a redraw, which would otherwise stop the glide halfway.
   const first = selectedBars[0]
   const lastLayout = useRef(layout)
   const wasVisible = useRef(visible)
+  const skipRedraw = useRef(false)
   useLayoutEffect(() => {
     const redrawn = lastLayout.current !== layout
     const shown = visible && !wasVisible.current
     lastLayout.current = layout
     wasVisible.current = visible
     if (!visible) return
+    if (shown) {
+      // A level changed on the original redraws the music next: keep this place then too
+      skipRedraw.current = drawnXml.current !== xml
+      const by = landOn ? scrollToAnchor(landOn, places()) : null
+      if (by) window.scrollBy(0, by)
+      return
+    }
+    if (redrawn && skipRedraw.current) {
+      skipRedraw.current = false
+      return
+    }
+    skipRedraw.current = false
     const box = first ? layout.bars.get(first) : undefined
     const wrapper = wrapperRef.current
     if (!box || !wrapper) return
@@ -114,9 +149,11 @@ export function ReviewSheet({
     if (top < 80 || top + box.height > visibleBottom) {
       window.scrollTo({
         top: window.scrollY + top - window.innerHeight * 0.2,
-        behavior: redrawn || shown ? 'auto' : 'smooth',
+        behavior: redrawn ? 'auto' : 'smooth',
       })
     }
+    // Only a new selection, a redraw or showing again moves the page
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [first, layout, visible])
 
   function tap(event: MouseEvent<HTMLDivElement>) {

@@ -2,7 +2,7 @@
 // fix what's easy to fix (a clef, a rest count, a note's pitch), and choose how
 // strictly each bar is checked. A switch shows the player's own page to compare.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { LEVEL_NAMES, LEVELS, PIECE_LEVELS, levelOf, shiftBars, type Level } from './barChecks'
 import { OriginalPages } from './OriginalPages'
 import { noteKey } from './osmdLayout'
@@ -10,6 +10,7 @@ import { pageBoxes } from './pageBoxes'
 import { barsLabel, clefName, shiftItems, type ReviewItem } from './reviewItems'
 import { finishReview, type ReviewState } from './reviewState'
 import { ReviewSheet, type BarMark } from './ReviewSheet'
+import type { Anchor, TopBarReader } from './viewAnchor'
 import {
   changeClef,
   moveNote,
@@ -43,6 +44,9 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     onChange?.(state)
   }, [state, onChange])
   const [view, setView] = useState<'scanned' | 'original'>('scanned')
+  // Switching views keeps the bar at the top of the screen, not the selected bar
+  const topBarRef: TopBarReader = useRef(null)
+  const [landOn, setLandOn] = useState<Anchor | null>(null)
   const [note, setNote] = useState<NoteRef | null>(null)
   const [restDraft, setRestDraft] = useState<number | null>(null)
   const firstOpen = initial.items.find((item) => !initial.done.includes(item.id))
@@ -340,6 +344,8 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
         <div hidden={view !== 'scanned'}>
           <ReviewSheet
             visible={view === 'scanned'}
+            landOn={landOn}
+            topBarRef={topBarRef}
             xml={xml}
             marks={marks}
             selectedBars={selectedBars}
@@ -355,7 +361,15 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
         </div>
         {view === 'original' && (
           <>
-            <OriginalPages pages={pages} boxes={boxes} marks={marks} selectedBars={selectedBars} onBarTap={tapBar} />
+            <OriginalPages
+              pages={pages}
+              boxes={boxes}
+              marks={marks}
+              selectedBars={selectedBars}
+              onBarTap={tapBar}
+              landOn={landOn}
+              topBarRef={topBarRef}
+            />
             <p className="review-hint">Your page as you brought it in. Fixes are made on the scanned version.</p>
           </>
         )}
@@ -377,6 +391,8 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
                 aria-pressed={view === option}
                 className={view === option ? 'is-on' : ''}
                 onClick={() => {
+                  if (option === view) return
+                  setLandOn(topBarRef.current?.() ?? null)
                   setView(option)
                   setNote(null)
                 }}

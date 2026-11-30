@@ -17,7 +17,11 @@ vi.mock('./ReviewSheet', () => ({
     selectedBars: number[]
     onBarTap: (bar: number) => void
     onNoteTap: (ref: { part: number; bar: number; index: number }) => void
+    landOn?: unknown
+    topBarRef?: { current: (() => unknown) | null }
   }) => {
+    // Pretend bar 6 is at the top of the screen, 120 px down
+    if (props.visible && props.topBarRef) props.topBarRef.current = () => ({ bar: 6, y: 120 })
     const bars = (props.xml.match(/<measure /g) ?? []).length
     return (
       <div>
@@ -33,6 +37,7 @@ vi.mock('./ReviewSheet', () => ({
         <output data-testid="labels">{JSON.stringify([...props.labels])}</output>
         <output data-testid="selected">{JSON.stringify(props.selectedBars)}</output>
         <output data-testid="visible">{String(props.visible)}</output>
+        <output data-testid="land-on">{JSON.stringify(props.landOn)}</output>
       </div>
     )
   },
@@ -172,6 +177,21 @@ describe('ReviewScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Scanned' }))
     expect(sheet).toHaveTextContent('true')
     expect(sheet).toBeVisible()
+  })
+
+  it('opens the original at the bar that was at the top of the scanned music', async () => {
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    const { user } = setup()
+    await user.click(screen.getByRole('button', { name: 'Original' }))
+    const image = screen.getByRole('img', { name: 'Page 1 of your music' })
+    image.getBoundingClientRect = () => ({ top: 0, height: 1300 }) as DOMRect
+    Object.defineProperty(image, 'naturalWidth', { value: 1000 })
+    Object.defineProperty(image, 'naturalHeight', { value: 1300 })
+    fireEvent.load(image)
+
+    // Bar 6's note sits 200 px down the page; its box starts 35 px above that
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith(0, 165 - 120)
+    scrollBy.mockRestore()
   })
 
   it('keeps the same bar selected when switching views', async () => {
