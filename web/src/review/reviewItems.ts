@@ -36,11 +36,23 @@ export function buildItems(xml: string): ReviewItem[] {
   return items.sort((a, b) => a.bars[0] - b.bars[0] || a.kind.localeCompare(b.kind))
 }
 
-/** Murora's own starting settings: bars whose rhythm looks wrong are checked for pitch and tempo. */
+/**
+ * Murora's own starting settings: bars whose rhythm looks wrong are checked for pitch
+ * only (with the rhythm wrong, the tempo Murora would check against is wrong too).
+ */
 export function startingChecks(items: ReviewItem[]): BarChecks {
   const bars = new Map<number, Level>()
-  for (const item of items) if (item.kind === 'rhythm') bars.set(item.bars[0], 'pitch-and-tempo')
+  for (const item of items) if (item.kind === 'rhythm') bars.set(item.bars[0], 'pitch-only')
   return { piece: 'everything', bars }
+}
+
+/** The review's two groups: quick checks that matter most (clefs, long rests), and rhythm */
+export type ReviewScope = 'important' | 'rhythm'
+
+export function inScope(item: ReviewItem, scope: ReviewScope | undefined): boolean {
+  if (scope === 'rhythm') return item.kind === 'rhythm'
+  if (scope === 'important') return item.kind !== 'rhythm'
+  return true
 }
 
 /** Moves items' bar numbers along after bars were added or removed after `fromBar`. */

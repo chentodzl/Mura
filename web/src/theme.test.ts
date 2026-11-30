@@ -69,10 +69,11 @@ describe('theme colours', () => {
   })
 })
 
-// The rules written for one selector, e.g. ".review-panel"
+// The rules written for one selector, e.g. ".review-panel", alone or in a list ("a,\nb {")
 function rulesFor(selector: string): string {
-  const start = css.indexOf(`\n${selector} {`)
-  return start < 0 ? '' : css.slice(start, css.indexOf('}', start))
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const match = new RegExp(`\\n(?:[^{}\\n]*,\\s*)*${escaped}\\s*(?:,[^{}]*)?\\{`).exec(css)
+  return match ? css.slice(match.index, css.indexOf('}', match.index)) : ''
 }
 
 describe('review panel', () => {
@@ -87,8 +88,8 @@ describe('review panel', () => {
   })
 })
 
-describe('buttons in the review bubble', () => {
-  const rules = rulesFor('.review-panel .button')
+describe.each(['.review-panel .button', '.scan-card .button'])('buttons in a panel or card (%s)', (selector) => {
+  const rules = rulesFor(selector)
 
   it('are smaller than the big buttons, about the height of the level choices', () => {
     expect(rules).toContain('padding: 0.45rem 1.1rem')

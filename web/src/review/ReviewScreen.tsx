@@ -9,7 +9,7 @@ import { NoteLengthIcon } from './NoteLengthIcon'
 import { OriginalPages } from './OriginalPages'
 import { noteKey } from './osmdLayout'
 import { pageBoxes } from './pageBoxes'
-import { LENGTH_NAMES, barsLabel, beatsLabel, clefName, shiftItems, type ReviewItem } from './reviewItems'
+import { LENGTH_NAMES, barsLabel, beatsLabel, clefName, inScope, shiftItems, type ReviewItem } from './reviewItems'
 import { finishReview, type ReviewState } from './reviewState'
 import { ReviewSheet, type BarMark } from './ReviewSheet'
 import type { Anchor, TopBarReader } from './viewAnchor'
@@ -41,6 +41,11 @@ type Props = {
   onDone: (file: File) => void
 }
 
+// "a", "a and b", "a, b and c"
+function listed(parts: string[]) {
+  return parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
+}
+
 function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? '' : 's'}`
 }
@@ -56,15 +61,17 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
   const [landOn, setLandOn] = useState<Anchor | null>(null)
   const [note, setNote] = useState<NoteRef | null>(null)
   const [restDraft, setRestDraft] = useState<number | null>(null)
-  const firstOpen = initial.items.find((item) => !initial.done.includes(item.id))
+  const firstOpen = initial.items.find((item) => !initial.done.includes(item.id) && inScope(item, initial.scope))
   const [selection, setSelection] = useState<Selection>(
     firstOpen ? { kind: 'item', id: firstOpen.id } : { kind: 'summary' },
   )
 
-  const { xml, items, done, checks } = state
+  const { xml, items, done, checks, scope } = state
   const doc = useMemo(() => parseScore(xml), [xml])
   const boxes = useMemo(() => pageBoxes(doc), [doc])
-  const open = items.filter((item) => !done.includes(item.id))
+  // The arrows step through the group the player chose; any open item can still be tapped
+  const scoped = items.filter((item) => inScope(item, scope))
+  const open = scoped.filter((item) => !done.includes(item.id))
   const current = selection.kind === 'item' ? items.find((item) => item.id === selection.id) : undefined
 
   // Highlights: bars still to check, and a tick on checked ones
@@ -106,7 +113,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     const after = { ...state, ...update, done: [...state.done, id] }
     setState(after)
     const from = after.items.find((item) => item.id === id)?.bars[0] ?? 0
-    const stillOpen = after.items.filter((item) => !after.done.includes(item.id))
+    const stillOpen = after.items.filter((item) => !after.done.includes(item.id) && inScope(item, after.scope))
     const next = stillOpen.find((item) => item.bars[0] > from) ?? stillOpen[0]
     select(next ? { kind: 'item', id: next.id } : { kind: 'summary' })
   }
@@ -119,7 +126,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
   }
 
   function tapBar(bar: number) {
-    const item = open.find((it) => it.bars.includes(bar))
+    const item = items.find((it) => !done.includes(it.id) && it.bars.includes(bar))
     select(item ? { kind: 'item', id: item.id } : { kind: 'bar', bar })
   }
 
@@ -132,7 +139,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
   }
 
   // A bar whose level Murora still chooses is checked fully once its notes add up,
-  // and for pitch and tempo while they don't
+  // and for pitch only while they don't
   function changeLength(ref: NoteRef, length: Length, dotted: boolean) {
     const copy = parseScore(xml)
     setLength(copy, ref, length, dotted)
@@ -142,7 +149,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
       const addsUp = !checkScore(changed).unsure.some(({ bar, reasons }) => bar === ref.bar && reasons.includes('rhythm'))
       const bars = new Map(s.checks.bars)
       if (addsUp) bars.delete(ref.bar)
-      else bars.set(ref.bar, 'pitch-and-tempo')
+      else bars.set(ref.bar, 'pitch-only')
       return { ...s, xml: changed, checks: { ...s.checks, bars } }
     })
   }
@@ -262,20 +269,23 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
       </>
     )
   } else if (selection.kind === 'summary') {
-    const set = [...checks.bars]
-      .filter(([, level]) => level !== checks.piece)
-      .sort((a, b) => a[0] - b[0])
-      .map(([bar, level]) => `bar ${bar}: ${LEVEL_NAMES[level].toLowerCase()}`)
+    // Bars checked differently from the piece, by level: "bar 3 for pitch only", "20 bars for pitch only"
+    const set = LEVELS.filter((level) => level !== checks.piece).flatMap((level) => {
+      const bars = [...checks.bars].filter(([, l]) => l === level).map(([bar]) => bar)
+      if (bars.length === 0) return []
+      const which = bars.length === 1 ? `bar ${bars[0]}` : `${bars.length} bars`
+      return [level === 'skip' ? `${which}, which ${bars.length === 1 ? 'is' : 'are'} skipped` : `${which} for ${LEVEL_NAMES[level].toLowerCase()}`]
+    })
     const piece = checks.piece === 'everything' ? 'every bar fully' : `the piece for ${LEVEL_NAMES[checks.piece].toLowerCase()}`
     panel = (
       <div className="review-summary">
         <div className="scan-ready-mark" aria-hidden="true">✓</div>
         <div className="review-summary-text">
           <h2 className="review-panel-title">
-            {open.length === 0 ? `All ${plural(items.length, 'item')} checked` : `${plural(open.length, 'item')} still to check`}
+            {open.length === 0 ? `All ${plural(scoped.length, 'item')} checked` : `${plural(open.length, 'item')} still to check`}
           </h2>
           <p className="scan-note">
-            Murora will check {set.length ? `${piece}, except ${set.join(', ')}` : piece}. You can change any bar later.
+            Murora will check {set.length ? `${piece}, except ${listed(set)}` : piece}. You can change any bar later.
           </p>
         </div>
         <button type="button" className="button" onClick={() => onDone(finishReview(state, name))}>
@@ -305,9 +315,9 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
       <>
         <h2 className="review-panel-title">{barsLabel(current.bars)} · the notes don’t add up</h2>
         <p className="scan-note">
-          They don’t fill the bar’s beats, so Murora may have misread a note’s length. Murora will check
-          this bar for pitch and tempo. If you can see which note is wrong (compare with the Original), tap
-          it to fix its length, and Murora will check the whole bar again.
+          Murora probably misread a note’s length. Fix the rhythm in this bar, or Murora will only listen
+          for the pitch in it. To fix it, tap the wrong note and change its length (compare with the
+          Original if you like).
         </p>
         {levelChoices(current.bars[0])}
         <div className="review-actions review-actions--end">
@@ -369,8 +379,11 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     )
   }
 
+  const place = current ? open.findIndex((item) => item.id === current.id) : -1
   const counter = current
-    ? `${barsLabel(current.bars)} · ${open.findIndex((item) => item.id === current.id) + 1} of ${open.length} to check`
+    ? place >= 0
+      ? `${barsLabel(current.bars)} · ${place + 1} of ${open.length} to check`
+      : barsLabel(current.bars) // tapped outside the group being checked
     : open.length
       ? `${plural(open.length, 'item')} to check`
       : 'All checked'

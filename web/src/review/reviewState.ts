@@ -2,7 +2,7 @@
 // every fix, and so the finished sheet carries the bar checks.
 
 import { writeBarChecks, type BarChecks } from './barChecks'
-import { buildItems, startingChecks, type ReviewItem } from './reviewItems'
+import { buildItems, startingChecks, type ReviewItem, type ReviewScope } from './reviewItems'
 import { parseScore, serializeScore } from './scoreEdit'
 
 export type ReviewState = {
@@ -11,6 +11,7 @@ export type ReviewState = {
   done: string[] // ids of items the player has checked
   checks: BarChecks
   murorasChoice: number[] // bars still at the level Murora picked (labelled "Set by Murora")
+  scope?: ReviewScope // the group being stepped through (all items when not set)
 }
 
 export function startReview(xml: string): ReviewState {

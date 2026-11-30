@@ -52,10 +52,10 @@ describe('buildItems', () => {
 })
 
 describe('startingChecks', () => {
-  it('checks bars with rhythm problems for pitch and tempo only', () => {
+  it('checks bars with rhythm problems for pitch only', () => {
     const checks = startingChecks(buildItems(xml))
     expect(checks.piece).toBe('everything')
-    expect([...checks.bars]).toEqual([[3, 'pitch-and-tempo']])
+    expect([...checks.bars]).toEqual([[3, 'pitch-only']])
   })
 })
 

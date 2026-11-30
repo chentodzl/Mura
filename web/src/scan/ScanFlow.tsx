@@ -25,6 +25,7 @@ import { moveItem, nearestIndex } from './reorder'
 import { ScanError, scanPage as realScanPage, type ScanErrorKind, type ScanPage } from './scanClient'
 import { SECONDS_PER_PAGE, timeLeftText } from './progress'
 import { checkScore, mergePages, type ScoreCheck } from './scoreXml'
+import { barsLabel, clefName, type ReviewItem, type ReviewScope } from '../review/reviewItems'
 import { ReviewScreen } from '../review/ReviewScreen'
 import { finishReview, startReview, type ReviewState } from '../review/reviewState'
 import { saveScanPages, saveScanProgress, type SavedScan } from '../storage/scanProgress'
@@ -509,8 +510,27 @@ export function ScanFlow({
     )
   } else if (step === 'ready' && result) {
     const { bars, unsure } = result.check
-    // Skipping the review still keeps Murora's own choices (rhythm problems: pitch and tempo)
+    // Skipping the review still keeps Murora's own choices (rhythm problems: pitch only)
     const open = () => onDone(finishReview(result.review, name))
+    const review = (scope: ReviewScope) => {
+      setResult({ ...result, review: { ...result.review, scope } })
+      setStep('review')
+    }
+    // What's still to check, in two groups: the quick checks that matter most, and rhythm
+    const left = result.review.items.filter((item) => !result.review.done.includes(item.id))
+    const rests = left.filter((item) => item.kind === 'multi-rest')
+    const clefs = left.filter((item): item is Extract<ReviewItem, { kind: 'clef' }> => item.kind === 'clef')
+    const rhythm = left.filter((item) => item.kind === 'rhythm')
+    const important = rests.length + clefs.length
+    const group = (count: number, title: string, text: string) => (
+      <div className="scan-group">
+        <span className="scan-group-count">{count}</span>
+        <div>
+          <h3 className="scan-group-title">{title}</h3>
+          <p className="scan-group-text">{text}</p>
+        </div>
+      </div>
+    )
     body = (
       <div className="scan-ready">
         <div className="scan-ready-mark" aria-hidden="true">
@@ -527,24 +547,47 @@ export function ScanFlow({
             </>
           )}
         </p>
-        {unsure.length > 0 && (
-          <p className="scan-note">
-            {unsure.length > bars / 2
-              ? 'This music was hard to read, so most bars may need a look.'
-              : 'Have a quick look at those bars before you practise.'}
-          </p>
+        {important > 0 && (
+          <section className="scan-card" aria-label="Check first">
+            {rests.length > 0 &&
+              group(
+                rests.length,
+                rests.length === 1 ? 'Long rest' : 'Long rests',
+                `Confirm the number of bars in ${rests.length === 1 ? 'this rest' : 'each rest'} is right.`,
+              )}
+            {clefs.length > 0 &&
+              group(
+                clefs.length,
+                clefs.length === 1 ? 'Clef' : 'Clefs',
+                clefs.length === 1
+                  ? `${barsLabel(clefs[0].bars)} ${clefs[0].bars.length === 1 ? 'was' : 'were'} read in ${clefName(clefs[0].found)}.`
+                  : 'Some bars were read in a different clef from the rest of the piece.',
+              )}
+            <button type="button" className="button scan-card-button" onClick={() => review('important')}>
+              {important === 1 ? 'Check this one' : `Check these ${important}`}
+            </button>
+          </section>
         )}
-        {unsure.length > 0 ? (
-          <>
-            <button type="button" className="button" onClick={() => setStep('review')}>
-              {unsure.length === 1 ? 'Check the bar' : `Check the ${unsure.length} bars`}
+        {rhythm.length > 0 && (
+          <section className="scan-card" aria-label="Rhythm">
+            {group(
+              rhythm.length,
+              rhythm.length === 1 ? 'Bar where the notes don’t add up' : 'Bars where the notes don’t add up',
+              rhythm.length === 1
+                ? 'Murora probably misread a note’s length. Fix the rhythm in this bar, or Murora will only listen for the pitch in it.'
+                : 'Murora probably misread a note’s length. Fix the rhythm in these bars, or Murora will only listen for the pitch in them.',
+            )}
+            <button type="button" className="button-link scan-card-link" onClick={() => review('rhythm')}>
+              Fix the rhythm
             </button>
-            <button type="button" className="button-link scan-skip" onClick={open}>
-              Skip and start practising
-            </button>
-          </>
+          </section>
+        )}
+        {important > 0 ? (
+          <button type="button" className="button-link scan-skip" onClick={open}>
+            Skip and start practising
+          </button>
         ) : (
-          <button type="button" className="button" onClick={open}>
+          <button type="button" className="button scan-start" onClick={open}>
             Start practising
           </button>
         )}

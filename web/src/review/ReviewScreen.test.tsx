@@ -61,13 +61,13 @@ const XML = `<score-partwise><part-list/><part id="P1">
   <measure number="7">${note('E', 5, 4)}</measure>
 </part></score-partwise>`
 
-function setup() {
+function setup(extra: Partial<ReviewState> = {}) {
   const onBack = vi.fn()
   const onDone = vi.fn()
   const onChange = vi.fn()
   render(
     <ReviewScreen
-      initial={startReview(XML)}
+      initial={{ ...startReview(XML), ...extra }}
       pages={[{ url: 'blob:page-1' }]}
       name="Jayden Normal"
       onChange={onChange}
@@ -127,18 +127,18 @@ describe('ReviewScreen', () => {
     expect(noteName(doc, { part: 0, bar: 1, index: 0 })).toBe('G2')
   })
 
-  it('checks a bar with a rhythm problem for pitch and tempo, set by Murora', async () => {
+  it('checks a bar with a rhythm problem for pitch only, set by Murora', async () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Next bar to check' }))
 
     const chosen = levels().getByRole('button', { pressed: true })
-    expect(chosen).toHaveTextContent('Pitch and tempo')
+    expect(chosen).toHaveTextContent('Pitch only')
     expect(chosen).toHaveTextContent('Set by Murora')
-    expect(json('labels')).toEqual([[3, 'Pitch and tempo']])
-
-    await user.click(screen.getByRole('button', { name: 'Pitch only' }))
-    expect(levels().getByRole('button', { pressed: true })).toHaveTextContent(/^Pitch only$/)
     expect(json('labels')).toEqual([[3, 'Pitch only']])
+
+    await user.click(screen.getByRole('button', { name: 'Pitch and tempo' }))
+    expect(levels().getByRole('button', { pressed: true })).toHaveTextContent(/^Pitch and tempo$/)
+    expect(json('labels')).toEqual([[3, 'Pitch and tempo']])
   })
 
   it('fixes a rest count, moving later bars along', async () => {
@@ -251,12 +251,12 @@ describe('ReviewScreen', () => {
 
   it('fixes a note’s length, and checks the bar fully once its notes add up', async () => {
     const { user, onDone } = setup()
-    // Bar 3 has one note lasting 3 beats in 4/4; Murora checks it for pitch and tempo
+    // Bar 3 has one note lasting 3 beats in 4/4; Murora checks it for pitch only
     await user.click(screen.getByRole('button', { name: 'tap the note in bar 3' }))
     expect(heading('Note in bar 3: C5')).toBeInTheDocument()
     expect(panel().getByText('3 of 4 beats · 1 short')).toBeInTheDocument()
-    expect(panel().getByText('Murora checks bar 3 for pitch and tempo until its notes add up.')).toBeInTheDocument()
-    expect(json('labels')).toEqual([[3, 'Pitch and tempo']])
+    expect(panel().getByText('Murora checks bar 3 for pitch only until its notes add up.')).toBeInTheDocument()
+    expect(json('labels')).toEqual([[3, 'Pitch only']])
 
     await user.click(panel().getByRole('button', { name: 'Whole note' }))
     expect(panel().getByRole('button', { name: 'Whole note' })).toHaveAttribute('aria-pressed', 'true')
@@ -266,10 +266,10 @@ describe('ReviewScreen', () => {
     ).toBeInTheDocument()
     expect(json('labels')).toEqual([])
 
-    // Too long again: back to pitch and tempo
+    // Too long again: back to pitch only
     await user.click(panel().getByRole('button', { name: 'Dotted' }))
     expect(panel().getByText('6 of 4 beats · 2 too long')).toBeInTheDocument()
-    expect(json('labels')).toEqual([[3, 'Pitch and tempo']])
+    expect(json('labels')).toEqual([[3, 'Pitch only']])
 
     await user.click(panel().getByRole('button', { name: 'Dotted' }))
     await user.click(panel().getByRole('button', { name: 'Done' }))
@@ -291,13 +291,13 @@ describe('ReviewScreen', () => {
 
   it('saves the bar checks in the finished sheet, named after the music', async () => {
     const { user, onDone } = setup()
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Whole piece:' }), 'Pitch only')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Whole piece:' }), 'Pitch and tempo')
     const doc = await finish(user, onDone)
 
     expect((onDone.mock.calls[0][0] as File).name).toBe('Jayden Normal.musicxml')
     const checks = readBarChecks(doc)
-    expect(checks.piece).toBe('pitch-only')
-    expect([...checks.bars]).toEqual([[3, 'pitch-and-tempo']])
+    expect(checks.piece).toBe('pitch-and-tempo')
+    expect([...checks.bars]).toEqual([[3, 'pitch-only']])
   })
 
   it('sums up before practising, and says what is still open', async () => {
@@ -305,8 +305,43 @@ describe('ReviewScreen', () => {
     await user.click(header().getByRole('button', { name: 'Done' }))
     expect(heading('3 items still to check')).toBeInTheDocument()
     expect(
-      screen.getByText('Murora will check every bar fully, except bar 3: pitch and tempo. You can change any bar later.'),
+      screen.getByText('Murora will check every bar fully, except bar 3 for pitch only. You can change any bar later.'),
     ).toBeInTheDocument()
+  })
+
+  it('sums up bars at the same level together', async () => {
+    const { user } = setup()
+    await user.click(screen.getByRole('button', { name: 'tap bar 6' }))
+    await user.click(levels().getByRole('button', { name: 'Pitch only' }))
+    await user.click(screen.getByRole('button', { name: 'tap bar 7' }))
+    await user.click(levels().getByRole('button', { name: 'Skip this bar' }))
+    await user.click(header().getByRole('button', { name: 'Done' }))
+    expect(
+      screen.getByText(
+        'Murora will check every bar fully, except 2 bars for pitch only and bar 7, which is skipped. You can change any bar later.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('steps through only the group chosen on the ready screen', async () => {
+    const { user } = setup({ scope: 'important' })
+    expect(heading('Bars 1–2 · bass clef?')).toBeInTheDocument()
+    expect(screen.getByText('Bars 1–2 · 1 of 2 to check')).toBeInTheDocument() // the clef and the rest, not bar 3
+    await user.click(screen.getByRole('button', { name: 'Next bar to check' }))
+    expect(heading('Bar 4 · a rest for 2 bars')).toBeInTheDocument()
+
+    // A bar from the other group can still be tapped and checked
+    await user.click(screen.getByRole('button', { name: 'tap bar 3' }))
+    expect(heading('Bar 3 · the notes don’t add up')).toBeInTheDocument()
+    expect(screen.getByText('Bar 3')).toBeInTheDocument()
+  })
+
+  it('steps through the rhythm bars only, when that group was chosen', async () => {
+    const { user } = setup({ scope: 'rhythm' })
+    expect(heading('Bar 3 · the notes don’t add up')).toBeInTheDocument()
+    expect(screen.getByText('Bar 3 · 1 of 1 to check')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Done with this bar' }))
+    expect(heading('All 1 item checked')).toBeInTheDocument()
   })
 
   it('says when everything has been checked', async () => {

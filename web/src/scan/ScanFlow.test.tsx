@@ -222,9 +222,17 @@ describe('ScanFlow: reading', () => {
     expect(screen.getByRole('heading', { name: 'Your music is ready' })).toBeInTheDocument()
     expect(screen.getByText(/^4 bars ·/)).toBeInTheDocument()
     expect(screen.getByText('1 bar')).toBeInTheDocument() // Murora is unsure about…
-    expect(screen.getByText('Have a quick look at those bars before you practise.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Check the bar' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Skip and start practising' })).toBeInTheDocument()
+    const rhythm = within(screen.getByRole('region', { name: 'Rhythm' }))
+    expect(rhythm.getByRole('heading', { name: 'Bar where the notes don’t add up' })).toBeInTheDocument()
+    expect(
+      rhythm.getByText(
+        'Murora probably misread a note’s length. Fix the rhythm in this bar, or Murora will only listen for the pitch in it.',
+      ),
+    ).toBeInTheDocument()
+    expect(rhythm.getByRole('button', { name: 'Fix the rhythm' })).toBeInTheDocument()
+    // Nothing more important to check, so practising is the main choice
+    expect(screen.queryByRole('region', { name: 'Check first' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start practising' })).toBeInTheDocument()
   })
 
   it('hands back one MusicXML file with every page, named after the PDF', async () => {
@@ -243,7 +251,7 @@ describe('ScanFlow: reading', () => {
     const scanPage = fakeScanner((label) => pageXml(label, 5)) // bar 1 too long
     const { user } = setup([photo('p.jpg')], { scanPage })
     await user.click(await screen.findByRole('button', { name: 'Read the music' }))
-    await user.click(await screen.findByRole('button', { name: 'Check the bar' }))
+    await user.click(await screen.findByRole('button', { name: 'Fix the rhythm' }))
 
     expect(screen.getByRole('heading', { name: 'Check your music' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Bar 1 · the notes don’t add up' })).toBeInTheDocument()
@@ -252,14 +260,14 @@ describe('ScanFlow: reading', () => {
     expect(screen.getByRole('heading', { name: 'Read 1 page' })).toBeInTheDocument()
   })
 
-  it('skipping the review still checks rhythm problems for pitch and tempo', async () => {
+  it('practising without fixing the rhythm checks those bars for pitch only', async () => {
     const scanPage = fakeScanner((label) => pageXml(label, 5)) // bar 1 too long
     const { user, onDone } = setup([photo('p.jpg')], { scanPage })
     await user.click(await screen.findByRole('button', { name: 'Read the music' }))
-    await user.click(await screen.findByRole('button', { name: 'Skip and start practising' }))
+    await user.click(await screen.findByRole('button', { name: 'Start practising' }))
 
     const xml = await (onDone.mock.calls[0][0] as File).text()
-    expect(xml).toContain('<miscellaneous-field name="murora-bar-checks">1:pitch-and-tempo</miscellaneous-field>')
+    expect(xml).toContain('<miscellaneous-field name="murora-bar-checks">1:pitch-only</miscellaneous-field>')
   })
 
   it('says when Murora is sure about every bar', async () => {
@@ -269,14 +277,39 @@ describe('ScanFlow: reading', () => {
     expect(screen.queryByRole('button', { name: /Check/ })).not.toBeInTheDocument()
   })
 
-  it('says when most bars may need a look', async () => {
-    // Both bars too long (5 beats in 4/4), like homr's reading of the Bach piano piece
-    const bothBad = (label: string) => pageXml(label, 5).replace('<duration>4</duration>', '<duration>5</duration>')
-    const { user } = setup([photo('p.jpg')], { scanPage: fakeScanner(bothBad) })
+  it('puts long rests and clefs first, then groups the bars that don’t add up', async () => {
+    // A 2-bar rest, a bar too long, one bar in bass clef among treble, and two fine bars
+    const note = (beats = 4) => `<note><pitch><step>C</step><octave>5</octave></pitch><duration>${beats}</duration></note>`
+    const rest = '<note><rest measure="yes"/><duration>4</duration></note>'
+    const clef = (sign: string, line: number) => `<attributes><clef><sign>${sign}</sign><line>${line}</line></clef></attributes>`
+    const page = (label: string) =>
+      `<score-partwise><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef><measure-style><multiple-rest>2</multiple-rest></measure-style></attributes>${rest}<!-- ${label} --></measure><measure number="2">${rest}</measure><measure number="3">${note(5)}</measure><measure number="4">${clef('F', 4)}${note()}</measure><measure number="5">${clef('G', 2)}${note()}</measure><measure number="6">${note()}</measure></part></score-partwise>`
+    const { user } = setup([photo('p.jpg')], { scanPage: fakeScanner(page) })
     await user.click(await screen.findByRole('button', { name: 'Read the music' }))
 
-    expect(await screen.findByText('This music was hard to read, so most bars may need a look.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Check the 2 bars' })).toBeInTheDocument()
+    const first = within(await screen.findByRole('region', { name: 'Check first' }))
+    expect(first.getByRole('heading', { name: 'Long rest' })).toBeInTheDocument()
+    expect(first.getByText('Confirm the number of bars in this rest is right.')).toBeInTheDocument()
+    expect(first.getByRole('heading', { name: 'Clef' })).toBeInTheDocument()
+    expect(first.getByText('Bar 4 was read in bass clef.')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Rhythm' })).getByRole('heading', { name: 'Bar where the notes don’t add up' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Skip and start practising' })).toBeInTheDocument()
+
+    // Checking the first group steps through the rest and the clef only
+    await user.click(first.getByRole('button', { name: 'Check these 2' }))
+    expect(screen.getByRole('heading', { name: 'Bar 1 · a rest for 2 bars' })).toBeInTheDocument()
+    expect(screen.getByText('Bar 1 · 1 of 2 to check')).toBeInTheDocument()
+    const panel = within(screen.getByRole('region', { name: 'Check this bar' }))
+    await user.click(panel.getByRole('button', { name: 'Done' })) // the count is right
+    expect(screen.getByRole('heading', { name: 'Bar 4 · bass clef?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Change to treble clef' }))
+    expect(screen.getByRole('heading', { name: 'All 2 items checked' })).toBeInTheDocument()
+
+    // Back on the ready screen, only the rhythm is left
+    await user.click(screen.getByRole('button', { name: /back/i }))
+    expect(screen.queryByRole('region', { name: 'Check first' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Rhythm' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start practising' })).toBeInTheDocument()
   })
 
   it('stops reading when cancelled', async () => {
@@ -418,7 +451,7 @@ describe('ScanFlow: after a refresh', () => {
     const scanPage = fakeScanner((label) => pageXml(label, 5)) // bar 1 too long
     const { user, unmount } = setup([photo('p.jpg')], { scanPage })
     await user.click(await screen.findByRole('button', { name: 'Read the music' }))
-    await user.click(await screen.findByRole('button', { name: 'Check the bar' }))
+    await user.click(await screen.findByRole('button', { name: 'Fix the rhythm' }))
     await user.click(screen.getByRole('button', { name: 'Done with this bar' }))
     await waitFor(async () => expect((await loadScan())?.review?.done).toHaveLength(1))
 

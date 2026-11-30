@@ -1327,6 +1327,71 @@ a {
   margin-top: 0.75rem;
 }
 
+/* Ready screen: the unsure bars in groups, each in its own card */
+.scan-card {
+  width: min(34rem, 100%);
+  margin-top: 1rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-bg);
+  text-align: left;
+}
+
+.scan-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+}
+
+.scan-group:first-child {
+  padding-top: 0;
+}
+
+.scan-group + .scan-group {
+  border-top: 1px solid var(--color-border);
+}
+
+.scan-group-count {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.2rem;
+  height: 2.2rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font-weight: 600;
+}
+
+.scan-group-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.scan-group-text {
+  margin: 0.15rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.scan-card-button {
+  margin: 0.5rem 0 0 2.95rem; /* in line with the text above, like "Fix the rhythm" */
+}
+
+.scan-card-link {
+  /* Its padding keeps a big tap area; the negative margin puts its text in line with the text above */
+  margin: -0.3rem 0 -0.5rem calc(2.95rem - 0.6rem);
+}
+
+.scan-start {
+  margin-top: 1.25rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scan-progress > div {
     transition: none;
@@ -1554,7 +1619,10 @@ a {
    (2026-11-30), keeping the light red: white on it is below the WCAG contrast for text
    this size (3.2 : 1 against 4.5 : 1), so these are the one place the light red carries
    small text. */
-.review-panel .button {
+/* Buttons inside a panel or card sit with the controls around them: 44 px tall,
+   16 px text, never the big standalone size */
+.review-panel .button,
+.scan-card .button {
   min-height: 2.75rem;
   padding: 0.45rem 1.1rem;
   font-size: 1rem;
