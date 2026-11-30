@@ -1,3 +1,6 @@
 # Your test sheets and homr output stay local (sheet music is often copyrighted)
 sheets/*
 !sheets/.gitkeep
+
+# Second environment with homr from GitHub main
+.venv-main/

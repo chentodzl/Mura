@@ -1,5 +1,7 @@
-homr[cpu]==0.7.1
+# homr from GitHub, pinned: unreleased fixes for beams, accidentals, time signatures and long rests (tested 2026-11-30)
+homr[cpu] @ git+https://github.com/liebharc/homr.git@e7195088105cc9329acf62d7ef5d226953dc1f95
 pypdfium2==5.15.2
 pytest==9.2.0
 ruff==0.17.6
 mypy==2.4.1
+verovio==6.4.1
