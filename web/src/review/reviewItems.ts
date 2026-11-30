@@ -2,6 +2,7 @@
 
 import { checkScore, unusualClefRuns, type Clef } from '../scan/scoreXml'
 import type { BarChecks, Level } from './barChecks'
+import type { Length } from './scoreEdit'
 
 export type ReviewItem =
   | { kind: 'rhythm'; id: string; bars: number[] }
@@ -55,6 +56,33 @@ export function shiftItems(items: ReviewItem[], fromBar: number, change: number)
 export function barsLabel(bars: number[]): string {
   if (bars.length === 1) return `Bar ${bars[0]}`
   return `Bars ${bars[0]}–${bars[bars.length - 1]}`
+}
+
+export const LENGTH_NAMES: Record<Length, string> = {
+  '32nd': 'Thirty-second note',
+  '16th': 'Sixteenth note',
+  eighth: 'Eighth note',
+  quarter: 'Quarter note',
+  half: 'Half note',
+  whole: 'Whole note',
+}
+
+const FRACTIONS: Record<string, string> = { '1/2': '½', '1/4': '¼', '3/4': '¾', '1/8': '⅛', '3/8': '⅜', '5/8': '⅝', '7/8': '⅞' }
+
+/** Beats as a musician says them: 2, 1⅞, ¾, 2 3/16 */
+export function beatsLabel(beats: number): string {
+  const sixteenths = Math.round(beats * 16)
+  const whole = Math.floor(sixteenths / 16)
+  let top = sixteenths % 16
+  let bottom = 16
+  while (top > 0 && top % 2 === 0) {
+    top /= 2
+    bottom /= 2
+  }
+  if (top === 0) return String(whole)
+  const fraction = FRACTIONS[`${top}/${bottom}`] ?? `${top}/${bottom}`
+  if (whole === 0) return fraction
+  return fraction.includes('/') ? `${whole} ${fraction}` : `${whole}${fraction}`
 }
 
 const CLEF_NAMES: Record<string, string> = { G2: 'treble clef', F4: 'bass clef', C3: 'alto clef', C4: 'tenor clef' }

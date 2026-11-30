@@ -56,6 +56,27 @@ export function mergePages(pages: string[]): string {
   return XML_DECLARATION + new XMLSerializer().serializeToString(first.documentElement)
 }
 
+/**
+ * How long each voice lasts in a bar, in divisions, keyed "staff/voice". Chord notes
+ * share the first note's time; a <forward> (a gap) without its own voice belongs to
+ * the voice before it.
+ */
+export function voiceTotals(measure: Element): Map<string, number> {
+  const voices = new Map<string, number>()
+  let voice = '1/1'
+  for (const element of Array.from(measure.children)) {
+    const isNote = element.tagName === 'note'
+    if (!isNote && element.tagName !== 'forward') continue
+    if (isNote && (element.getElementsByTagName('chord').length > 0 ||
+      element.getElementsByTagName('grace').length > 0)) continue
+    if (isNote || text(element, 'voice')) {
+      voice = `${text(element, 'staff') ?? '1'}/${text(element, 'voice') ?? '1'}`
+    }
+    voices.set(voice, (voices.get(voice) ?? 0) + Number(text(element, 'duration') ?? 0))
+  }
+  return voices
+}
+
 export type UnsureReason = 'rhythm' | 'clef' | 'multi-rest'
 export type UnsureBar = { bar: number; reasons: UnsureReason[] }
 export type ScoreCheck = { bars: number; unsure: UnsureBar[] }
@@ -105,20 +126,7 @@ export function checkScore(xml: string): ScoreCheck {
         return // the bars of a multi-bar rest have no notes to check
       }
 
-      // Add up each voice's notes (chord notes share the first note's time)
-      // A <forward> (a gap) without its own voice belongs to the voice before it
-      const voices = new Map<string, number>()
-      let voice = '1/1'
-      for (const element of Array.from(measure.children)) {
-        const isNote = element.tagName === 'note'
-        if (!isNote && element.tagName !== 'forward') continue
-        if (isNote && (element.getElementsByTagName('chord').length > 0 ||
-          element.getElementsByTagName('grace').length > 0)) continue
-        if (isNote || text(element, 'voice')) {
-          voice = `${text(element, 'staff') ?? '1'}/${text(element, 'voice') ?? '1'}`
-        }
-        voices.set(voice, (voices.get(voice) ?? 0) + Number(text(element, 'duration') ?? 0))
-      }
+      const voices = voiceTotals(measure)
       const expected = (divisions * 4 * beats) / beatType
       const isEnd = index === 0 || index === measures.length - 1 // pickup bars may be short
       for (const total of voices.values()) {

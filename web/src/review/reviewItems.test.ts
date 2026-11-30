@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barsLabel, buildItems, clefName, shiftItems, startingChecks } from './reviewItems'
+import { barsLabel, beatsLabel, buildItems, clefName, shiftItems, startingChecks } from './reviewItems'
 
 const note = (beats: number) =>
   `<note><pitch><step>C</step><octave>5</octave></pitch><duration>${beats}</duration><voice>1</voice></note>`
@@ -74,5 +74,16 @@ describe('shiftItems', () => {
     expect(items.map((item) => item.bars[0])).toEqual([1, 3, 6])
     const later = shiftItems([{ kind: 'rhythm', id: 'x', bars: [9] }], 6, 3)
     expect(later[0].bars).toEqual([12])
+  })
+})
+
+describe('beatsLabel', () => {
+  it('writes beats as a musician says them', () => {
+    expect(beatsLabel(2)).toBe('2')
+    expect(beatsLabel(1.875)).toBe('1⅞')
+    expect(beatsLabel(0.125)).toBe('⅛')
+    expect(beatsLabel(0.75)).toBe('¾')
+    expect(beatsLabel(2.1875)).toBe('2 3/16')
+    expect(beatsLabel(0)).toBe('0')
   })
 })

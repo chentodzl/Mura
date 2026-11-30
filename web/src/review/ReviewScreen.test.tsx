@@ -33,6 +33,9 @@ vi.mock('./ReviewSheet', () => ({
         <button type="button" onClick={() => props.onNoteTap({ part: 0, bar: 6, index: 0 })}>
           tap a note in bar 6
         </button>
+        <button type="button" onClick={() => props.onNoteTap({ part: 0, bar: 3, index: 0 })}>
+          tap the note in bar 3
+        </button>
         <output data-testid="marks">{JSON.stringify([...props.marks])}</output>
         <output data-testid="labels">{JSON.stringify([...props.labels])}</output>
         <output data-testid="selected">{JSON.stringify(props.selectedBars)}</output>
@@ -244,6 +247,46 @@ describe('ReviewScreen', () => {
     expect(heading('Bars 1–2 · bass clef?')).toBeInTheDocument()
     const doc = await finish(user, onDone)
     expect(noteName(doc, { part: 0, bar: 6, index: 0 })).toBe('E♭5')
+  })
+
+  it('fixes a note’s length, and checks the bar fully once its notes add up', async () => {
+    const { user, onDone } = setup()
+    // Bar 3 has one note lasting 3 beats in 4/4; Murora checks it for pitch and tempo
+    await user.click(screen.getByRole('button', { name: 'tap the note in bar 3' }))
+    expect(heading('Note in bar 3: C5')).toBeInTheDocument()
+    expect(panel().getByText('3 of 4 beats · 1 short')).toBeInTheDocument()
+    expect(panel().getByText('Murora checks bar 3 for pitch and tempo until its notes add up.')).toBeInTheDocument()
+    expect(json('labels')).toEqual([[3, 'Pitch and tempo']])
+
+    await user.click(panel().getByRole('button', { name: 'Whole note' }))
+    expect(panel().getByRole('button', { name: 'Whole note' })).toHaveAttribute('aria-pressed', 'true')
+    expect(panel().getByText('✓ 4 of 4 beats')).toBeInTheDocument()
+    expect(
+      panel().getByText('Bar 3 adds up now, so Murora checks it like the rest of the piece: Check everything.'),
+    ).toBeInTheDocument()
+    expect(json('labels')).toEqual([])
+
+    // Too long again: back to pitch and tempo
+    await user.click(panel().getByRole('button', { name: 'Dotted' }))
+    expect(panel().getByText('6 of 4 beats · 2 too long')).toBeInTheDocument()
+    expect(json('labels')).toEqual([[3, 'Pitch and tempo']])
+
+    await user.click(panel().getByRole('button', { name: 'Dotted' }))
+    await user.click(panel().getByRole('button', { name: 'Done' }))
+    const doc = await finish(user, onDone)
+    const fixed = doc.getElementsByTagName('measure')[2].getElementsByTagName('note')[0]
+    expect(fixed.getElementsByTagName('type')[0].textContent).toBe('whole')
+    expect(readBarChecks(doc).bars.has(3)).toBe(false)
+  })
+
+  it('leaves a bar’s level alone when the player chose it', async () => {
+    const { user } = setup()
+    await user.click(screen.getByRole('button', { name: 'Next bar to check' }))
+    await user.click(panel().getByRole('button', { name: 'Skip this bar' })) // bar 3
+    await user.click(screen.getByRole('button', { name: 'tap the note in bar 3' }))
+    await user.click(panel().getByRole('button', { name: 'Whole note' }))
+    expect(json('labels')).toEqual([[3, 'Skip this bar']])
+    expect(panel().queryByText(/adds up now/)).not.toBeInTheDocument()
   })
 
   it('saves the bar checks in the finished sheet, named after the music', async () => {

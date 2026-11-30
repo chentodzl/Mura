@@ -1626,6 +1626,69 @@ a {
   width: 0.5rem;
 }
 
+/* Note panel: title with the bar's beat count beside it, then a row each for pitch and length */
+.review-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.review-beats {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.review-beats.is-right {
+  color: var(--color-correct);
+}
+
+.review-beats.is-off {
+  color: var(--color-off);
+}
+
+.review-row-label {
+  min-width: 3.5rem;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.review-lengths {
+  margin-top: 0.6rem;
+}
+
+.review-length {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  height: 3rem;
+  padding: 0 0.3rem;
+}
+
+.review-length.is-chosen {
+  border: 2px solid var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.review-divider {
+  width: 1px;
+  height: 2.25rem;
+  margin: 0 0.2rem;
+  background: var(--color-border);
+}
+
+.review-level-note {
+  margin: 0.75rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+}
+
+.review-level-note.is-right {
+  color: var(--color-correct);
+}
+
 .review-spacer {
   flex: 1;
 }

@@ -1,6 +1,8 @@
 // Small, safe edits to a scanned score (a MusicXML document), for the review screen.
 // Every function changes the document it's given; the screen re-draws afterwards.
 
+import { voiceTotals } from '../scan/scoreXml'
+
 const STEPS = 'CDEFGAB'
 // Order sharps are added to a key signature (flats are the reverse)
 const SHARP_ORDER = 'FCGDAEB'
@@ -246,4 +248,193 @@ export function noteName(doc: Document, ref: NoteRef): string {
   const alter = Number(childText(pitch, 'alter') ?? 0)
   const sign = { [-2]: '𝄫', [-1]: '♭', 0: '', 1: '♯', 2: '𝄪' }[alter] ?? ''
   return `${childText(pitch, 'step')}${sign}${childText(pitch, 'octave')}`
+}
+
+// Note lengths the review screen offers, shortest first (MusicXML's <type> names)
+export const LENGTHS = ['32nd', '16th', 'eighth', 'quarter', 'half', 'whole'] as const
+export type Length = (typeof LENGTHS)[number]
+const QUARTERS: Record<Length, number> = { '32nd': 1 / 8, '16th': 1 / 4, eighth: 1 / 2, quarter: 1, half: 2, whole: 4 }
+const BEAM_COUNT: Record<string, number> = { eighth: 1, '16th': 2, '32nd': 3, '64th': 4, '128th': 5 }
+// Where <dot> and <beam> go in a <note> (MusicXML's order)
+const AFTER_DOT = ['accidental', ...AFTER_ACCIDENTAL]
+const AFTER_BEAM = ['notations', 'lyric', 'play', 'listen']
+
+function insertBefore(note: Element, element: Element, laterTags: string[]) {
+  const before = Array.from(note.children).find((child) => laterTags.includes(child.tagName))
+  note.insertBefore(element, before ?? null)
+}
+
+const isChordNote = (note: Element) => children(note, 'chord').length > 0
+const isGrace = (note: Element) => children(note, 'grace').length > 0
+const voiceOf = (note: Element) => `${noteStaff(note)}/${childText(note, 'voice') ?? '1'}`
+
+/** The bar's time signature and divisions (steps per quarter note), counting from bar 1. */
+export function timeAt(part: Element, barIndex: number) {
+  let divisions = 1
+  let beats = 4
+  let beatType = 4
+  for (const measure of measures(part).slice(0, barIndex + 1)) {
+    for (const attributes of children(measure, 'attributes')) {
+      const newDivisions = Number(childText(attributes, 'divisions'))
+      if (newDivisions > 0) divisions = newDivisions
+      const time = children(attributes, 'time')[0]
+      if (time && Number(childText(time, 'beats')) > 0) {
+        beats = Number(childText(time, 'beats'))
+        beatType = Number(childText(time, 'beat-type')) || 4
+      }
+    }
+  }
+  return { divisions, beats, beatType }
+}
+
+/** How long a note is drawn: its length (if one Murora offers) and whether it's dotted. */
+export function noteLength(doc: Document, ref: NoteRef): { length: Length | null; dotted: boolean } {
+  const note = findNote(doc, ref)
+  const type = note ? childText(note, 'type') : null
+  return {
+    length: LENGTHS.find((length) => length === type) ?? null,
+    dotted: note ? children(note, 'dot').length === 1 : false,
+  }
+}
+
+/**
+ * How many beats the note's voice fills in its bar, against how many the time signature
+ * asks for (in the time signature's beats: quarters in 4/4, eighths in 6/8).
+ */
+export function voiceBeats(doc: Document, ref: NoteRef): { beats: number; expected: number } {
+  const part = parts(doc)[ref.part]
+  const note = findNote(doc, ref)
+  if (!part || !note) return { beats: 0, expected: 0 }
+  const { divisions, beats, beatType } = timeAt(part, ref.bar - 1)
+  const total = voiceTotals(note.parentElement!).get(voiceOf(note)) ?? 0
+  return { beats: (total / divisions) * (beatType / 4), expected: beats }
+}
+
+/** Multiplies every duration in a part, so shorter notes can be written in whole steps. */
+function scaleDivisions(part: Element, factor: number) {
+  for (const tag of ['divisions', 'duration']) {
+    for (const element of Array.from(part.getElementsByTagName(tag))) {
+      element.textContent = String(Number(element.textContent) * factor)
+    }
+  }
+}
+
+/**
+ * Changes a note's length (and the other notes of its chord), as when homr read a 16th
+ * as a 32nd. Triplets stay triplets. The bar's later voices keep their place, and the
+ * note's beam group is beamed again for the new length.
+ */
+export function setLength(doc: Document, ref: NoteRef, length: Length, dotted: boolean) {
+  const part = parts(doc)[ref.part]
+  let head = findNote(doc, ref)
+  if (!part || !head || isGrace(head) || !children(head, 'pitch')[0]) return
+  // A chord's first note carries its time; the others follow it
+  while (isChordNote(head) && head.previousElementSibling?.tagName === 'note') head = head.previousElementSibling
+  const chord = [head]
+  for (let next = head.nextElementSibling; next?.tagName === 'note' && isChordNote(next); next = next.nextElementSibling) {
+    chord.push(next)
+  }
+
+  // The new duration, in the bar's divisions
+  const tuplet = children(head, 'time-modification')[0]
+  const ratio = tuplet ? Number(childText(tuplet, 'normal-notes')) / Number(childText(tuplet, 'actual-notes')) || 1 : 1
+  const quarters = QUARTERS[length] * (dotted ? 1.5 : 1) * ratio
+  let { divisions } = timeAt(part, ref.bar - 1)
+  const steps = quarters * divisions
+  if (Math.abs(steps - Math.round(steps)) > 1e-9) {
+    const factor = [2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 96].find((f) => Math.abs(steps * f - Math.round(steps * f)) < 1e-9)
+    if (!factor) return
+    scaleDivisions(part, factor)
+    divisions *= factor
+  }
+  const duration = Math.round(quarters * divisions)
+  const change = duration - Number(childText(head, 'duration') ?? 0)
+
+  for (const note of chord) {
+    setChildText(note, 'duration', String(duration))
+    children(note, 'dot').forEach((dot) => dot.remove())
+    let type = children(note, 'type')[0]
+    if (!type) {
+      type = doc.createElement('type')
+      insertBefore(note, type, ['dot', ...AFTER_DOT])
+    }
+    type.textContent = length
+    if (dotted) insertBefore(note, doc.createElement('dot'), AFTER_DOT)
+  }
+
+  // The next <backup> goes back to the start of the bar for the next voice: it moves too
+  for (let next = chord[chord.length - 1].nextElementSibling; next; next = next.nextElementSibling) {
+    if (next.tagName !== 'backup') continue
+    setChildText(next, 'duration', String(Math.max(0, Number(childText(next, 'duration') ?? 0) + change)))
+    break
+  }
+
+  rebeam(head)
+}
+
+const beamsOf = (note: Element) => children(note, 'beam')
+const firstBeam = (note: Element) =>
+  beamsOf(note).find((beam) => (beam.getAttribute('number') ?? '1') === '1')?.textContent?.trim()
+
+/**
+ * Beams the note's group again after its length changed: a 16th has two beams, a
+ * 32nd three. A note that's now a quarter or longer can't be beamed, so the group
+ * splits around it, and a note left on its own gets a flag instead.
+ */
+function rebeam(head: Element) {
+  const voice = voiceOf(head)
+  const notes = children(head.parentElement!, 'note').filter(
+    (note) => !isChordNote(note) && !isGrace(note) && voiceOf(note) === voice,
+  )
+  // The beam groups as homr wrote them
+  let group: Element[] = []
+  let found: Element[] | null = null
+  for (const note of notes) {
+    const beam = firstBeam(note)
+    if (beam === 'begin') group = [note]
+    else if (beam === 'continue' || beam === 'end') group.push(note)
+    else group = [note]
+    if (group.includes(head) && (!beam || beam === 'end')) {
+      found = group
+      break
+    }
+  }
+  if (!found) return
+
+  // The chord notes that carry beams of their own move with their first note
+  const members = new Map<Element, Element[]>()
+  for (const note of found) {
+    const all = [note]
+    for (let next = note.nextElementSibling; next?.tagName === 'note' && isChordNote(next); next = next.nextElementSibling) {
+      if (beamsOf(next).length) all.push(next)
+    }
+    members.set(note, all)
+    for (const member of all) beamsOf(member).forEach((beam) => beam.remove())
+  }
+
+  // Runs of notes short enough to beam
+  const count = (note: Element) => (children(note, 'rest').length ? 0 : (BEAM_COUNT[childText(note, 'type') ?? ''] ?? 0))
+  const runs: Element[][] = [[]]
+  for (const note of found) {
+    if (count(note) > 0) runs[runs.length - 1].push(note)
+    else runs.push([])
+  }
+  for (const run of runs) {
+    if (run.length < 2) continue
+    const levels = run.map(count)
+    for (let level = 1; level <= Math.max(...levels); level += 1) {
+      run.forEach((note, i) => {
+        if (levels[i] < level) return
+        const before = i > 0 && levels[i - 1] >= level
+        const after = i < run.length - 1 && levels[i + 1] >= level
+        const value = before && after ? 'continue' : after ? 'begin' : before ? 'end' : i === 0 ? 'forward hook' : 'backward hook'
+        for (const member of members.get(note)!) {
+          const beam = member.ownerDocument.createElement('beam')
+          beam.setAttribute('number', String(level))
+          beam.textContent = value
+          insertBefore(member, beam, AFTER_BEAM)
+        }
+      })
+    }
+  }
 }

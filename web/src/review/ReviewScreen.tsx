@@ -1,25 +1,32 @@
 // "Check your music": after scanning, step through the bars Murora is unsure about,
-// fix what's easy to fix (a clef, a rest count, a note's pitch), and choose how
-// strictly each bar is checked. A switch shows the player's own page to compare.
+// fix what's easy to fix (a clef, a rest count, a note's pitch or length), and choose
+// how strictly each bar is checked. A switch shows the player's own page to compare.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { checkScore } from '../scan/scoreXml'
 import { LEVEL_NAMES, LEVELS, PIECE_LEVELS, levelOf, shiftBars, type Level } from './barChecks'
+import { NoteLengthIcon } from './NoteLengthIcon'
 import { OriginalPages } from './OriginalPages'
 import { noteKey } from './osmdLayout'
 import { pageBoxes } from './pageBoxes'
-import { barsLabel, clefName, shiftItems, type ReviewItem } from './reviewItems'
+import { LENGTH_NAMES, barsLabel, beatsLabel, clefName, shiftItems, type ReviewItem } from './reviewItems'
 import { finishReview, type ReviewState } from './reviewState'
 import { ReviewSheet, type BarMark } from './ReviewSheet'
 import type { Anchor, TopBarReader } from './viewAnchor'
 import {
   changeClef,
+  LENGTHS,
   moveNote,
+  noteLength,
   noteName,
   parseScore,
   serializeScore,
   setAccidental,
+  setLength,
   setRestCount,
+  voiceBeats,
   type Accidental,
+  type Length,
   type NoteRef,
 } from './scoreEdit'
 
@@ -124,6 +131,22 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     })
   }
 
+  // A bar whose level Murora still chooses is checked fully once its notes add up,
+  // and for pitch and tempo while they don't
+  function changeLength(ref: NoteRef, length: Length, dotted: boolean) {
+    const copy = parseScore(xml)
+    setLength(copy, ref, length, dotted)
+    const changed = serializeScore(copy)
+    setState((s) => {
+      if (!s.murorasChoice.includes(ref.bar)) return { ...s, xml: changed }
+      const addsUp = !checkScore(changed).unsure.some(({ bar, reasons }) => bar === ref.bar && reasons.includes('rhythm'))
+      const bars = new Map(s.checks.bars)
+      if (addsUp) bars.delete(ref.bar)
+      else bars.set(ref.bar, 'pitch-and-tempo')
+      return { ...s, xml: changed, checks: { ...s.checks, bars } }
+    })
+  }
+
   function applyRestCount(item: Extract<ReviewItem, { kind: 'multi-rest' }>, count: number) {
     if (count === item.count) {
       check(item.id)
@@ -170,20 +193,68 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
         {sign}
       </button>
     )
+    const { length, dotted } = noteLength(doc, note)
+    const { beats, expected } = voiceBeats(doc, note)
+    const off = beats - expected
+    const addsUp = Math.abs(off) < 1e-9
+    const lengthButton = (option: Length) => (
+      <button
+        type="button"
+        key={option}
+        className={`review-icon review-length${length === option ? ' is-chosen' : ''}`}
+        aria-label={LENGTH_NAMES[option]}
+        aria-pressed={length === option}
+        title={LENGTH_NAMES[option]}
+        onClick={() => changeLength(note, option, dotted)}
+      >
+        <NoteLengthIcon length={option} />
+      </button>
+    )
     panel = (
       <>
-        <h2 className="review-panel-title">
-          Note in bar {note.bar}: {noteName(doc, note)}
-        </h2>
-        <p className="scan-note">Move it up or down a step, or add a sharp or flat.</p>
-        <div className="review-actions">
+        <div className="review-panel-head">
+          <h2 className="review-panel-title">
+            Note in bar {note.bar}: {noteName(doc, note)}
+          </h2>
+          <p className={`review-beats${addsUp ? ' is-right' : ' is-off'}`} aria-live="polite">
+            {addsUp ? '✓ ' : ''}
+            {beatsLabel(beats)} of {beatsLabel(expected)} beats
+            {!addsUp && ` · ${beatsLabel(Math.abs(off))} ${off < 0 ? 'short' : 'too long'}`}
+          </p>
+        </div>
+        <p className="scan-note">Move it up or down a step, add a sharp or flat, or change how long it is.</p>
+        <div className="review-actions" role="group" aria-label="Pitch">
+          <span className="review-row-label">Pitch</span>
           <button type="button" className="review-icon" aria-label="Up a step" onClick={() => edit((d) => moveNote(d, note, 1))}>▲</button>
           <button type="button" className="review-icon" aria-label="Down a step" onClick={() => edit((d) => moveNote(d, note, -1))}>▼</button>
           <span className="review-gap" />
           {accidental('sharp', '♯', 'Sharp')}
           {accidental('flat', '♭', 'Flat')}
           {accidental('natural', '♮', 'Natural')}
-          <span className="review-spacer" />
+        </div>
+        <div className="review-actions review-lengths" role="group" aria-label="Length">
+          <span className="review-row-label">Length</span>
+          {LENGTHS.map(lengthButton)}
+          <span className="review-divider" />
+          <button
+            type="button"
+            className={`review-icon review-length${dotted ? ' is-chosen' : ''}`}
+            aria-label="Dotted"
+            aria-pressed={dotted}
+            title="Dotted"
+            onClick={() => length && changeLength(note, length, !dotted)}
+          >
+            <NoteLengthIcon length="quarter" dotted />
+          </button>
+        </div>
+        {state.murorasChoice.includes(note.bar) && (
+          <p className={`review-level-note${addsUp ? ' is-right' : ''}`}>
+            {addsUp
+              ? `Bar ${note.bar} adds up now, so Murora checks it like the rest of the piece: ${LEVEL_NAMES[levelOf(checks, note.bar)]}.`
+              : `Murora checks bar ${note.bar} for ${LEVEL_NAMES[levelOf(checks, note.bar)].toLowerCase()} until its notes add up.`}
+          </p>
+        )}
+        <div className="review-actions review-actions--end">
           <button type="button" className="button" onClick={() => setNote(null)}>
             Done
           </button>
@@ -234,9 +305,9 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
       <>
         <h2 className="review-panel-title">{barsLabel(current.bars)} · the notes don’t add up</h2>
         <p className="scan-note">
-          They don’t fill the bar’s beats, so Murora may have misread a note’s length. Rhythm is hard to
-          fix by hand, so Murora will check this bar for pitch and tempo. Compare it with the Original if
-          you like, and tap a note to fix its pitch.
+          They don’t fill the bar’s beats, so Murora may have misread a note’s length. Murora will check
+          this bar for pitch and tempo. If you can see which note is wrong (compare with the Original), tap
+          it to fix its length, and Murora will check the whole bar again.
         </p>
         {levelChoices(current.bars[0])}
         <div className="review-actions review-actions--end">
