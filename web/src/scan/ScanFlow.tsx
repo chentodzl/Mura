@@ -1,0 +1,513 @@
+// Bringing in a PDF or photos: check the pages, read the music, then see what came out.
+//
+//   pages    the pages found, to remove a cover or add, remove and order photos
+//   reading  each page goes to the scanner in turn (about 20 s a page)
+//   failed   a page couldn't be read: retake, remove or try again
+//   ready    how many bars came out, and how many Murora is unsure about
+//
+// The finished score is handed back as a MusicXML File, so the rest of the app
+// opens it like any other MusicXML file.
+
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react'
+import { PageError, preparePages as realPreparePages, type PreparedPage } from './pages'
+import { moveItem, nearestIndex } from './reorder'
+import { ScanError, scanPage as realScanPage, type ScanErrorKind, type ScanPage } from './scanClient'
+import { SECONDS_PER_PAGE, timeLeftText } from './progress'
+import { checkScore, mergePages, type ScoreCheck } from './scoreXml'
+
+type Page = PreparedPage & { url: string }
+type Step = 'preparing' | 'pages' | 'reading' | 'failed' | 'ready'
+type Failure = { pageId: string; kind: ScanErrorKind }
+
+type Props = {
+  files: File[]
+  onDone: (file: File) => void
+  onCancel: () => void
+  // Swappable for tests
+  preparePages?: (file: File) => Promise<PreparedPage[]>
+  scanPage?: ScanPage
+}
+
+function plural(count: number, word: string) {
+  return `${count} ${word}${count === 1 ? '' : 's'}`
+}
+
+function baseName(name: string) {
+  return name.replace(/\.[^.]+$/, '') || 'Scanned music'
+}
+
+function prepareError(error: unknown) {
+  if (error instanceof PageError && error.kind === 'unreadable-pdf') {
+    return "Murora can't open this PDF. It may be damaged or password-protected."
+  }
+  return "Murora can't open this photo. Try a JPG or PNG photo."
+}
+
+export function ScanFlow({
+  files,
+  onDone,
+  onCancel,
+  preparePages = realPreparePages,
+  scanPage = realScanPage,
+}: Props) {
+  const [step, setStep] = useState<Step>('preparing')
+  const [pages, setPages] = useState<Page[]>([])
+  const [openError, setOpenError] = useState('')
+  const [addError, setAddError] = useState('')
+  const [readIds, setReadIds] = useState<string[]>([])
+  const [currentStart, setCurrentStart] = useState(0)
+  const [now, setNow] = useState(0)
+  const [failure, setFailure] = useState<Failure | null>(null)
+  const [result, setResult] = useState<{ file: File; check: ScoreCheck } | null>(null)
+  const [dragId, setDragId] = useState<string | null>(null)
+
+  const results = useRef(new Map<string, string>())
+  const abort = useRef<AbortController | null>(null)
+  const urls = useRef(new Set<string>())
+  const addInput = useRef<HTMLInputElement>(null)
+  const replaceId = useRef<string | null>(null)
+  const pageRefs = useRef(new Map<string, HTMLElement>())
+
+  const isPdf = useMemo(() => files[0]?.name.toLowerCase().endsWith('.pdf') ?? false, [files])
+  const name = baseName(files[0]?.name ?? '')
+
+  const withUrls = useCallback((prepared: PreparedPage[]): Page[] => {
+    return prepared.map((page) => {
+      const url = URL.createObjectURL(page.image)
+      urls.current.add(url)
+      return { ...page, url }
+    })
+  }, [])
+
+  const forget = useCallback((page: Page) => {
+    URL.revokeObjectURL(page.url)
+    urls.current.delete(page.url)
+    results.current.delete(page.id)
+  }, [])
+
+  // Find the pages in the picked file(s)
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const prepared: PreparedPage[] = []
+        for (const file of files) prepared.push(...(await preparePages(file)))
+        if (cancelled) return
+        setPages(withUrls(prepared))
+        setStep('pages')
+      } catch (error) {
+        if (!cancelled) setOpenError(prepareError(error))
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [files, preparePages, withUrls])
+
+  // Stop scanning and free the page images when leaving
+  useEffect(() => {
+    const all = urls.current
+    return () => {
+      abort.current?.abort()
+      for (const url of all) URL.revokeObjectURL(url)
+    }
+  }, [])
+
+  // A clock for the progress bar while reading
+  useEffect(() => {
+    if (step !== 'reading') return
+    const timer = setInterval(() => setNow(Date.now()), 250)
+    return () => clearInterval(timer)
+  }, [step])
+
+  const finish = useCallback(
+    (ordered: Page[]) => {
+      const xml = mergePages(ordered.map((page) => results.current.get(page.id)!))
+      const file = new File([xml], `${name}.musicxml`, {
+        type: 'application/vnd.recordare.musicxml+xml',
+      })
+      setResult({ file, check: checkScore(xml) })
+      setStep('ready')
+    },
+    [name],
+  )
+
+  // Read each page not read yet, in order
+  const read = useCallback(
+    async (ordered: Page[]) => {
+      if (ordered.length === 0) {
+        onCancel()
+        return
+      }
+      abort.current?.abort()
+      const controller = new AbortController()
+      abort.current = controller
+      setFailure(null)
+      setStep('reading')
+      setReadIds(ordered.filter((page) => results.current.has(page.id)).map((page) => page.id))
+      for (const page of ordered) {
+        if (results.current.has(page.id)) continue
+        setCurrentStart(Date.now())
+        setNow(Date.now())
+        try {
+          results.current.set(page.id, await scanPage(page.image, controller.signal))
+        } catch (error) {
+          if (controller.signal.aborted) return
+          setFailure({ pageId: page.id, kind: error instanceof ScanError ? error.kind : 'failed' })
+          setStep('failed')
+          return
+        }
+        if (controller.signal.aborted) return
+        setReadIds((ids) => [...ids, page.id])
+      }
+      finish(ordered)
+    },
+    [finish, onCancel, scanPage],
+  )
+
+  function cancel() {
+    abort.current?.abort()
+    onCancel()
+  }
+
+  function removePage(id: string) {
+    const page = pages.find((p) => p.id === id)
+    if (page) forget(page)
+    const left = pages.filter((p) => p.id !== id)
+    setPages(left)
+    if (left.length === 0) onCancel()
+    return left
+  }
+
+  async function addPhotos(event: ChangeEvent<HTMLInputElement>) {
+    const picked = Array.from(event.target.files ?? [])
+    event.target.value = ''
+    if (picked.length === 0) return
+    const replacing = replaceId.current
+    replaceId.current = null
+    try {
+      const prepared: PreparedPage[] = []
+      for (const file of picked) prepared.push(...(await preparePages(file)))
+      const added = withUrls(prepared)
+      setAddError('')
+      if (replacing) {
+        // Retake: the new photo takes the failed page's place, then reading carries on
+        const old = pages.find((p) => p.id === replacing)
+        if (old) forget(old)
+        const next = pages.flatMap((p) => (p.id === replacing ? added : [p]))
+        setPages(next)
+        void read(next)
+      } else {
+        setPages((current) => [...current, ...added])
+      }
+    } catch (error) {
+      setAddError(prepareError(error))
+    }
+  }
+
+  function pickPhotos(replacing: string | null) {
+    replaceId.current = replacing
+    addInput.current?.click()
+  }
+
+  // Dragging photos into order (pointer), or moving one with the arrow keys
+  function movePage(id: string, to: number) {
+    setPages((current) => {
+      const from = current.findIndex((p) => p.id === id)
+      return from === to || from < 0 ? current : moveItem(current, from, to)
+    })
+  }
+
+  function startDrag(event: PointerEvent<HTMLElement>, id: string) {
+    if (isPdf || (event.target as HTMLElement).closest('button')) return
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    setDragId(id)
+  }
+
+  function drag(event: PointerEvent<HTMLElement>) {
+    if (!dragId) return
+    const boxes = pages.map((p) => {
+      const rect = pageRefs.current.get(p.id)?.getBoundingClientRect()
+      return rect ?? { left: 0, top: 0, width: 0, height: 0 }
+    })
+    const to = nearestIndex(boxes, event.clientX, event.clientY)
+    if (to >= 0) movePage(dragId, to)
+  }
+
+  function keyMove(event: KeyboardEvent<HTMLElement>, id: string, index: number) {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') movePage(id, index - 1)
+    else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') movePage(id, index + 1)
+    else return
+    event.preventDefault()
+  }
+
+  const title =
+    step === 'ready' ? 'Your music is ready' : step === 'pages' || step === 'preparing'
+      ? 'Bring in your music'
+      : 'Reading your music'
+
+  const header = (
+    <header className="app-header sheet-header">
+      <div className="header-left">
+        <button type="button" className="button-link" onClick={cancel}>
+          <span aria-hidden="true">←</span> {step === 'ready' ? 'Close' : 'Cancel'}
+        </button>
+      </div>
+      <h1 className="scan-title">{title}</h1>
+      <span />
+    </header>
+  )
+
+  const hiddenInput = (
+    // No "accept" filter, like the main picker: iPads can grey out files otherwise
+    <input
+      ref={addInput}
+      type="file"
+      multiple
+      hidden
+      aria-label="Add a page"
+      onChange={addPhotos}
+    />
+  )
+
+  const thumbnails = (state?: (page: Page, index: number) => string) => (
+    <ol className="scan-pages">
+      {pages.map((page, index) => {
+        const status = state?.(page, index)
+        const reading = status === 'Reading…'
+        return (
+          <li
+            key={page.id}
+            ref={(element) => {
+              if (element) pageRefs.current.set(page.id, element)
+              else pageRefs.current.delete(page.id)
+            }}
+            className={`scan-page${dragId === page.id ? ' is-dragging' : ''}${reading ? ' is-reading' : ''}`}
+          >
+            <div
+              className={`scan-page-image${step === 'pages' && !isPdf ? ' can-drag' : ''}`}
+              tabIndex={step === 'pages' && !isPdf ? 0 : undefined}
+              aria-label={
+                step === 'pages' && !isPdf
+                  ? `Page ${index + 1}. Drag, or use the arrow keys, to move it.`
+                  : undefined
+              }
+              onPointerDown={step === 'pages' ? (event) => startDrag(event, page.id) : undefined}
+              onPointerMove={step === 'pages' ? drag : undefined}
+              onPointerUp={() => setDragId(null)}
+              onPointerCancel={() => setDragId(null)}
+              onKeyDown={step === 'pages' && !isPdf ? (event) => keyMove(event, page.id, index) : undefined}
+            >
+              <img src={page.url} alt="" draggable={false} />
+              {step === 'pages' && (
+                <button
+                  type="button"
+                  className="scan-remove"
+                  aria-label={`Remove page ${index + 1}`}
+                  onClick={() => removePage(page.id)}
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+            <span className="scan-page-label">Page {index + 1}</span>
+            {status && <span className={`scan-status scan-status--${status === 'Read' ? 'done' : reading ? 'now' : 'wait'}`}>{status}</span>}
+          </li>
+        )
+      })}
+      {step === 'pages' && !isPdf && (
+        <li className="scan-page">
+          <button type="button" className="scan-add" onClick={() => pickPhotos(null)}>
+            + Add a page
+          </button>
+        </li>
+      )}
+    </ol>
+  )
+
+  let body
+  if (openError) {
+    body = (
+      <>
+        <p className="file-error" role="alert">
+          {openError}
+        </p>
+        <button type="button" className="button" onClick={onCancel}>
+          Back
+        </button>
+      </>
+    )
+  } else if (step === 'preparing') {
+    body = <p className="scan-note" aria-busy="true">Opening {files[0]?.name}…</p>
+  } else if (step === 'pages') {
+    body = (
+      <>
+        <h2 className="scan-heading">
+          {isPdf ? `${plural(pages.length, 'page')} found in ${files[0].name}` : 'Your photos, in playing order'}
+        </h2>
+        <p className="scan-note">
+          {isPdf
+            ? "Remove any page that isn't music, e.g. a cover."
+            : 'Add every page of the piece. Drag to reorder.'}
+        </p>
+        {thumbnails()}
+        {addError && (
+          <p className="file-error" role="alert">
+            {addError}
+          </p>
+        )}
+        <p className="scan-note">Reading takes about {SECONDS_PER_PAGE} seconds a page.</p>
+        <button type="button" className="button" onClick={() => void read(pages)}>
+          Read the music
+        </button>
+      </>
+    )
+  } else if (step === 'reading') {
+    const done = readIds.length
+    const current = pages.findIndex((page) => !readIds.includes(page.id))
+    const elapsed = Math.max(0, (now - currentStart) / 1000)
+    const onPage = Math.min(elapsed / SECONDS_PER_PAGE, 0.95)
+    const fraction = (done + (current >= 0 ? onPage : 0)) / pages.length
+    const secondsLeft = (pages.length - done) * SECONDS_PER_PAGE - Math.min(elapsed, SECONDS_PER_PAGE - 1)
+    body = (
+      <>
+        {thumbnails((page, index) =>
+          readIds.includes(page.id) ? 'Read' : index === current ? 'Reading…' : 'Waiting',
+        )}
+        <div
+          className="scan-progress"
+          role="progressbar"
+          aria-label="Reading progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(fraction * 100)}
+        >
+          <div style={{ width: `${Math.round(fraction * 100)}%` }} />
+        </div>
+        <div className="scan-progress-text">
+          <span>
+            Page {Math.max(1, current + 1)} of {pages.length}
+          </span>
+          <span>{timeLeftText(secondsLeft)}</span>
+        </div>
+        <p className="scan-note">
+          Keep this screen open while Murora reads. Your file is read and then thrown away,
+          never stored.
+        </p>
+      </>
+    )
+  } else if (step === 'failed' && failure) {
+    const index = pages.findIndex((page) => page.id === failure.pageId)
+    const page = pages[index]
+    const photo = page?.source === 'photo'
+    const message =
+      failure.kind === 'no-music'
+        ? photo
+          ? ["Murora couldn't find music on this photo", 'It may be blurry or too dark. Retake it with the page flat and in good light.']
+          : [`Murora couldn't find music on page ${index + 1}`, 'It may be a cover or a page with no music on it.']
+        : failure.kind === 'unavailable'
+          ? ["Murora couldn't reach the scanner", 'Check your internet connection, then try again.']
+          : [`Something went wrong reading page ${index + 1}`, 'Try again, or remove this page.']
+    const retake = failure.kind === 'no-music' && photo
+    body = (
+      <div className="scan-failed" role="alert">
+        {page && (
+          <div className="scan-page">
+            <div className="scan-page-image is-failed">
+              <img src={page.url} alt="" />
+            </div>
+            <span className="scan-status scan-status--failed">Couldn't read</span>
+          </div>
+        )}
+        <div>
+          <h2 className="scan-heading">{message[0]}</h2>
+          <p className="scan-note">{message[1]}</p>
+          <div className="scan-actions">
+            {retake ? (
+              <button type="button" className="button" onClick={() => pickPhotos(failure.pageId)}>
+                Retake photo
+              </button>
+            ) : (
+              <button type="button" className="button" onClick={() => void read(pages)}>
+                Try again
+              </button>
+            )}
+            {failure.kind !== 'unavailable' && (
+              <button
+                type="button"
+                className="button-link"
+                onClick={() => {
+                  const left = removePage(failure.pageId)
+                  if (left.length > 0) void read(left)
+                }}
+              >
+                Remove this page
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    )
+  } else if (step === 'ready' && result) {
+    const { bars, unsure } = result.check
+    const open = () => onDone(result.file)
+    body = (
+      <div className="scan-ready">
+        <div className="scan-ready-mark" aria-hidden="true">
+          ✓
+        </div>
+        <h2 className="scan-heading">Read {plural(pages.length, 'page')}</h2>
+        <p className="scan-note">
+          {plural(bars, 'bar')} ·{' '}
+          {unsure.length === 0 ? (
+            'Murora is sure about every bar.'
+          ) : (
+            <>
+              Murora is unsure about <span className="scan-chip">{plural(unsure.length, 'bar')}</span>
+            </>
+          )}
+        </p>
+        {unsure.length > 0 && (
+          <p className="scan-note">
+            {unsure.length > bars / 2
+              ? 'This music was hard to read, so most bars may need a look.'
+              : 'Have a quick look at those bars before you practise.'}
+          </p>
+        )}
+        {unsure.length > 0 ? (
+          <>
+            <button type="button" className="button" onClick={open}>
+              {unsure.length === 1 ? 'Check the bar' : `Check the ${unsure.length} bars`}
+            </button>
+            <button type="button" className="button-link scan-skip" onClick={open}>
+              Skip and start practising
+            </button>
+          </>
+        ) : (
+          <button type="button" className="button" onClick={open}>
+            Start practising
+          </button>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <>
+      {header}
+      <main className="app-main scan-main">
+        {body}
+        {hiddenInput}
+      </main>
+    </>
+  )
+}

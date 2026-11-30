@@ -1117,3 +1117,218 @@ a {
   font-size: 0.85rem;
   font-weight: 400;
 }
+
+/* Bringing in a PDF or photos (scan/ScanFlow.tsx) */
+.scan-title {
+  font-size: 1.05rem;
+  text-align: center;
+}
+
+.scan-main {
+  flex: 1;
+  padding-top: 2rem;
+}
+
+.scan-heading {
+  font-size: 1.2rem;
+  margin-bottom: 0.3rem;
+}
+
+.scan-note {
+  color: var(--color-text-muted);
+  margin: 0 0 1.25rem;
+}
+
+.scan-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.scan-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  width: 7.5rem;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}
+
+.scan-page-image {
+  position: relative;
+  width: 7.5rem;
+  height: 9.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+.scan-page-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Photos can be dragged into order; stop the page scrolling while dragging one */
+.scan-page-image.can-drag {
+  cursor: grab;
+  touch-action: none;
+}
+
+.scan-page-image:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.scan-page.is-dragging .scan-page-image {
+  border-color: var(--color-accent);
+  cursor: grabbing;
+  opacity: 0.7;
+}
+
+.scan-page.is-reading .scan-page-image {
+  border: 2px solid var(--color-accent);
+}
+
+.scan-page-image.is-failed {
+  border: 2px solid var(--color-wrong);
+}
+
+.scan-remove {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.scan-remove:hover {
+  color: var(--color-accent-strong);
+}
+
+.scan-add {
+  width: 7.5rem;
+  height: 9.75rem;
+  border: 2px dashed var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-accent-strong);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scan-add:hover {
+  border-color: var(--color-accent);
+}
+
+.scan-status--done {
+  color: var(--color-correct);
+  font-weight: 600;
+}
+
+.scan-status--now {
+  color: var(--color-accent-strong);
+  font-weight: 600;
+}
+
+.scan-status--failed {
+  color: var(--color-wrong);
+  font-weight: 600;
+}
+
+.scan-progress {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  overflow: hidden;
+  margin-bottom: 0.5rem;
+}
+
+.scan-progress > div {
+  height: 100%;
+  background: var(--color-accent);
+  transition: width 0.25s linear;
+}
+
+.scan-progress-text {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  margin-bottom: 1.5rem;
+}
+
+.scan-failed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  align-items: flex-start;
+}
+
+.scan-failed > div:last-child {
+  flex: 1;
+  min-width: 16rem;
+}
+
+.scan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.scan-ready {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-top: 1rem;
+}
+
+.scan-ready-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-bottom: 1rem;
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font-size: 1.75rem;
+}
+
+.scan-chip {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font-weight: 600;
+}
+
+.scan-skip {
+  margin-top: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-progress > div {
+    transition: none;
+  }
+}

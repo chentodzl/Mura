@@ -7,8 +7,17 @@ import { afterEach } from 'vitest'
 import { resetSettings } from '../settings/settings'
 import { clearOpenSheet } from '../storage/openSheet'
 
+// The test page can't make links to in-memory files (page images), so fake them
+if (typeof URL !== 'undefined' && !URL.createObjectURL) {
+  let count = 0
+  URL.createObjectURL = () => `blob:test/${(count += 1)}`
+  URL.revokeObjectURL = () => {}
+}
+
 // Clear the page and saved sheet between tests so one test can't affect the next
+// (Tests of the dev server run without a browser page, so skip this there)
 afterEach(async () => {
+  if (typeof window === 'undefined') return
   cleanup()
   await clearOpenSheet()
   localStorage.clear()

@@ -5,14 +5,12 @@ import { PracticeBar } from './metronome/PracticeBar'
 import { sheetNameOf } from './recording/wav'
 import { SheetView, type SheetInfo } from './sheet/SheetView'
 import { DEFAULT_BEATS_PER_BAR } from './sheet/beatsPerBar'
+import { ScanFlow } from './scan/ScanFlow'
 import { clearOpenSheet, loadOpenSheet, saveOpenSheet } from './storage/openSheet'
 
 const steps = ['1. Bring in your music', '2. Play along', '3. See what to fix']
 
-const fileMessages = {
-  scan: 'Reading PDFs and photos is coming soon. For now, open a MusicXML file.',
-  unknown: "Murora can't open this file. Try a MusicXML file, a PDF or a photo.",
-}
+const UNKNOWN_FILE_MESSAGE = "Murora can't open this file. Try a MusicXML file, a PDF or a photo."
 
 // If the browser blocks storage (for example in private browsing), Murora still
 // works: it just won't remember the sheet after a refresh.
@@ -28,6 +26,8 @@ function App() {
   const [restoring, setRestoring] = useState(true)
   // From the sheet's time signature, for the metronome's count-in and louder beat 1
   const [beatsPerBar, setBeatsPerBar] = useState(DEFAULT_BEATS_PER_BAR)
+  // A PDF or photos being brought in (scanned), shown instead of the page underneath
+  const [scanFiles, setScanFiles] = useState<File[] | null>(null)
 
   // Bring back the sheet that was open before a refresh
   useEffect(() => {
@@ -66,19 +66,33 @@ function App() {
     forgetSheet()
   }
 
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const chosen = event.target.files?.[0]
-    event.target.value = '' // lets the same file be picked again
-    if (!chosen) return
-
-    const kind = sheetFileKind(chosen.name)
-    if (kind !== 'musicxml') {
-      setFileError(fileMessages[kind])
-      return
-    }
+  function openSheet(chosen: File) {
     setFileError('')
     setFile(chosen)
     setOpenCount((count) => count + 1)
+  }
+
+  // Several photos can be picked at once (one per page); a MusicXML file opens on its own
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const chosen = Array.from(event.target.files ?? [])
+    event.target.value = '' // lets the same file be picked again
+    if (chosen.length === 0) return
+
+    const kinds = chosen.map((picked) => sheetFileKind(picked.name))
+    if (kinds[0] === 'musicxml') {
+      openSheet(chosen[0])
+    } else if (kinds.every((kind) => kind === 'scan')) {
+      setFileError('')
+      setScanFiles(chosen)
+    } else {
+      setFileError(UNKNOWN_FILE_MESSAGE)
+    }
+  }
+
+  // The scanned music opens like any MusicXML file (and is remembered the same way)
+  function scanDone(scanned: File) {
+    setScanFiles(null)
+    openSheet(scanned)
   }
 
   // No "accept" filter on purpose: iPads can grey out .musicxml files they don't recognise.
@@ -87,6 +101,7 @@ function App() {
     <input
       ref={inputRef}
       type="file"
+      multiple
       hidden
       aria-label="Sheet music file"
       onChange={handleFileChange}
@@ -104,6 +119,10 @@ function App() {
       {fileError}
     </p>
   )
+
+  if (scanFiles) {
+    return <ScanFlow files={scanFiles} onDone={scanDone} onCancel={() => setScanFiles(null)} />
+  }
 
   return (
     <>

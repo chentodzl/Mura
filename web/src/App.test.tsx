@@ -2,11 +2,26 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { preparePages } from './scan/pages'
 import { loadOpenSheet, saveOpenSheet } from './storage/openSheet'
 import { FakeOpenSheetMusicDisplay, osmdMock } from './test/mockOsmd'
 
 vi.mock('opensheetmusicdisplay', () => ({
   OpenSheetMusicDisplay: FakeOpenSheetMusicDisplay,
+}))
+
+// Scanning: a page per picked file, and a scanner that answers with one full bar
+vi.mock('./scan/pages', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./scan/pages')>()),
+  preparePages: vi.fn(async (file: File) => [
+    { id: `page-${file.name}`, source: file.name.endsWith('.pdf') ? 'pdf' : 'photo', image: new Blob(['x']) },
+  ]),
+}))
+vi.mock('./scan/scanClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./scan/scanClient')>()),
+  scanPage: vi.fn(async () =>
+    '<score-partwise><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration></note></measure></part></score-partwise>',
+  ),
 }))
 
 function fileInput() {
@@ -20,7 +35,7 @@ async function renderApp() {
   return view
 }
 
-async function openFile(file: File) {
+async function openFile(file: File | File[]) {
   const user = userEvent.setup()
   await user.upload(fileInput(), file)
   return user
@@ -114,19 +129,50 @@ describe('App', () => {
     expect(bottomBar.getByRole('button', { name: 'Start' })).toBeInTheDocument()
   })
 
-  it.each(['song.pdf', 'IMG_0001.HEIC'])(
-    'says PDF and photo reading is coming soon for %s',
+  it.each(['song.pdf', 'IMG_0001.HEIC', 'page.jpg'])(
+    'brings %s in through the scanning screens',
     async (name) => {
       await renderApp()
 
       await openFile(new File(['data'], name))
 
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        'Reading PDFs and photos is coming soon',
-      )
+      expect(await screen.findByRole('heading', { name: 'Bring in your music' })).toBeInTheDocument()
+      expect(vi.mocked(preparePages)).toHaveBeenCalledWith(expect.objectContaining({ name }))
       expect(osmdMock.load).not.toHaveBeenCalled()
     },
   )
+
+  it('takes several photos at once, one per page', async () => {
+    await renderApp()
+
+    await openFile([new File(['a'], 'p1.jpg'), new File(['b'], 'p2.jpg')])
+
+    expect(await screen.findAllByText(/^Page \d$/)).toHaveLength(2)
+  })
+
+  it('opens the scanned music as a sheet when reading is done', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    await openFile(new File(['data'], 'Aurora.pdf'))
+
+    await user.click(await screen.findByRole('button', { name: 'Read the music' }))
+    await user.click(await screen.findByRole('button', { name: 'Start practising' }))
+
+    expect(screen.getByRole('heading', { name: 'Aurora.musicxml' })).toBeInTheDocument()
+    await waitFor(() => expect(osmdMock.load).toHaveBeenCalled())
+    const opened = osmdMock.load.mock.calls[0][0] as File
+    expect(await opened.text()).toContain('score-partwise')
+  })
+
+  it('goes back to where it was when scanning is cancelled', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    await openFile(new File(['data'], 'Aurora.pdf'))
+
+    await user.click(await screen.findByRole('button', { name: /cancel/i }))
+
+    expect(screen.getByRole('button', { name: 'Open sheet music' })).toBeInTheDocument()
+  })
 
   it('explains when it cannot open a file', async () => {
     await renderApp()
