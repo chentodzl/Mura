@@ -29,3 +29,6 @@ coverage/
 /*.musicxml
 /*.mscz
 /*.pdf
+
+# Test sheets from friends stay local (often copyrighted)
+/music sheet testing/

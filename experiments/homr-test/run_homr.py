@@ -1,15 +1,17 @@
 """Run homr on every sheet in a folder and time each page.
 
 Usage:
-    .venv/bin/python run_homr.py sheets/
+    .venv/bin/python run_homr.py sheets/ [output_folder/]
 
 PDFs are split into one PNG per page first, because homr reads images.
-Results (time per page, whether it worked) go to results.csv.
+Page images, homr's MusicXML and results.csv (time per page, whether it
+worked) go to the output folder (sheets/homr-output/ if none is given).
 """
 
 from __future__ import annotations
 
 import csv
+import shutil
 import subprocess
 import sys
 import time
@@ -20,6 +22,7 @@ IMAGE_EXTS = {".png", ".jpg", ".jpeg"}
 PDF_EXT = ".pdf"
 HOMR = Path(__file__).parent / ".venv" / "bin" / "homr"
 PDF_DPI = 300  # sharp enough for small notes, like a good scan
+MAX_SIDE = 3500  # px; scanned PDFs can have huge pages, and bigger images only slow homr
 
 
 @dataclass
@@ -37,7 +40,14 @@ def find_sheets(folder: Path) -> list[Path]:
     return sorted(p for p in folder.iterdir() if p.suffix.lower() in exts)
 
 
-def pdf_to_images(pdf: Path, out_dir: Path, dpi: int = PDF_DPI) -> list[Path]:
+def render_scale(width_pt: float, height_pt: float, dpi: int = PDF_DPI,
+                 max_side: int = MAX_SIDE) -> float:
+    """Zoom for rendering a page: the DPI, but never past max_side pixels."""
+    return min(dpi / 72, max_side / max(width_pt, height_pt))
+
+
+def pdf_to_images(pdf: Path, out_dir: Path, dpi: int = PDF_DPI,
+                  max_side: int = MAX_SIDE) -> list[Path]:
     """Save each PDF page as a PNG and return their paths."""
     import pypdfium2 as pdfium
 
@@ -46,7 +56,10 @@ def pdf_to_images(pdf: Path, out_dir: Path, dpi: int = PDF_DPI) -> list[Path]:
     paths = []
     try:
         for i in range(len(doc)):
-            image = doc[i].render(scale=dpi / 72).to_pil()
+            page = doc[i]
+            width, height = page.get_size()
+            scale = render_scale(width, height, dpi=dpi, max_side=max_side)
+            image = page.render(scale=scale).to_pil()
             path = out_dir / f"{pdf.stem}_p{i + 1}.png"
             image.save(path)
             paths.append(path)
@@ -55,26 +68,34 @@ def pdf_to_images(pdf: Path, out_dir: Path, dpi: int = PDF_DPI) -> list[Path]:
     return paths
 
 
-def pages_to_scan(sheets: list[Path], pages_dir: Path) -> list[Path]:
-    """Turn the sheet list into a list of page images."""
+def pages_to_scan(sheets: list[Path], out_dir: Path) -> list[Path]:
+    """Turn the sheet list into page images inside out_dir.
+
+    homr writes its MusicXML next to the image, so images from elsewhere are
+    copied into out_dir to keep every result together.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
     pages: list[Path] = []
     for sheet in sheets:
         if sheet.suffix.lower() == PDF_EXT:
-            pages.extend(pdf_to_images(sheet, pages_dir))
+            pages.extend(pdf_to_images(sheet, out_dir))
         else:
-            pages.append(sheet)
+            target = out_dir / sheet.name
+            if target.resolve() != sheet.resolve():
+                shutil.copy2(sheet, target)
+            pages.append(target)
     return pages
 
 
-def run_one(page: Path, homr: Path = HOMR) -> Result:
+def run_one(page: Path, homr: Path | None = None) -> Result:
     """Run homr on one page image and time it."""
     start = time.perf_counter()
-    proc = subprocess.run([str(homr), str(page)], check=False, capture_output=True, text=True)
+    proc = subprocess.run([str(homr or HOMR), str(page)], check=False, capture_output=True, text=True)
     seconds = time.perf_counter() - start
     musicxml = page.with_suffix(".musicxml")
     ok = proc.returncode == 0 and musicxml.exists()
     error = "" if ok else (proc.stderr.strip().splitlines() or ["no output file"])[-1]
-    return Result(page.name, round(seconds, 1), ok, str(musicxml) if ok else "", error)
+    return Result(page.name, round(seconds, 1), ok, musicxml.name if ok else "", error)
 
 
 def write_results(results: list[Result], path: Path) -> None:
@@ -86,11 +107,12 @@ def write_results(results: list[Result], path: Path) -> None:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
+    if len(argv) not in (2, 3):
         print(__doc__)
         return 2
     folder = Path(argv[1])
-    pages = pages_to_scan(find_sheets(folder), folder / "pages")
+    out_dir = Path(argv[2]) if len(argv) == 3 else folder / "homr-output"
+    pages = pages_to_scan(find_sheets(folder), out_dir)
     if not pages:
         print(f"No PNG, JPG or PDF files in {folder}")
         return 1
@@ -102,7 +124,7 @@ def main(argv: list[str]) -> int:
         print(f"  {'done' if r.ok else 'FAILED'} in {r.seconds} s {r.error}")
         results.append(r)
 
-    out = folder / "results.csv"
+    out = out_dir / "results.csv"
     write_results(results, out)
     ok_times = [r.seconds for r in results if r.ok]
     if ok_times:

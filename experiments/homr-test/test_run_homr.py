@@ -40,13 +40,42 @@ def test_pdf_becomes_one_png_per_page(tmp_path):
     assert all(p.exists() for p in pages)
 
 
-def test_pages_to_scan_mixes_pdfs_and_images(tmp_path):
+def test_render_scale_uses_dpi_for_normal_pages():
+    # Letter page (612 x 792 pt) at 300 DPI is 2550 x 3300 px, under the cap
+    assert run_homr.render_scale(612, 792) == 300 / 72
+
+
+def test_render_scale_caps_huge_pages():
+    # A scanned page 3163 pt tall would be ~13,000 px at 300 DPI
+    scale = run_homr.render_scale(2464, 3163)
+    assert round(3163 * scale) == run_homr.MAX_SIDE
+
+
+def test_pdf_pages_are_capped_in_size(tmp_path):
+    pdf = tmp_path / "big.pdf"
+    make_pdf(pdf, pages=1)  # 200 x 100 pt
+    [page] = run_homr.pdf_to_images(pdf, tmp_path / "pages", dpi=300, max_side=100)
+    assert Image.open(page).size == (100, 50)
+
+
+def test_pages_to_scan_puts_everything_in_out_dir(tmp_path):
+    sheets = tmp_path / "sheets"
+    sheets.mkdir()
+    photo = sheets / "photo.jpg"
+    Image.new("RGB", (10, 10)).save(photo)
+    pdf = sheets / "part.pdf"
+    make_pdf(pdf, pages=3)
+    out = tmp_path / "out"
+    pages = run_homr.pages_to_scan([pdf, photo], out)
+    assert [p.name for p in pages] == ["part_p1.png", "part_p2.png", "part_p3.png", "photo.jpg"]
+    assert all(p.parent == out and p.exists() for p in pages)
+    assert photo.exists()  # the original stays where it was
+
+
+def test_pages_to_scan_does_not_copy_onto_itself(tmp_path):
     photo = tmp_path / "photo.jpg"
     Image.new("RGB", (10, 10)).save(photo)
-    pdf = tmp_path / "part.pdf"
-    make_pdf(pdf, pages=3)
-    pages = run_homr.pages_to_scan([pdf, photo], tmp_path / "pages")
-    assert [p.name for p in pages] == ["part_p1.png", "part_p2.png", "part_p3.png", "photo.jpg"]
+    assert run_homr.pages_to_scan([photo], tmp_path) == [photo]
 
 
 def test_run_one_success(tmp_path):
@@ -54,7 +83,7 @@ def test_run_one_success(tmp_path):
     page.touch()
     r = run_homr.run_one(page, homr=make_fake_homr(tmp_path, works=True))
     assert r.ok
-    assert r.musicxml.endswith("p1.musicxml")
+    assert r.musicxml == "p1.musicxml"
     assert r.seconds >= 0
     assert r.error == ""
 
@@ -78,3 +107,22 @@ def test_write_results(tmp_path):
 
 def test_main_with_empty_folder(tmp_path):
     assert run_homr.main(["run_homr.py", str(tmp_path)]) == 1
+
+
+def test_main_writes_results_to_output_folder(tmp_path, monkeypatch):
+    sheets = tmp_path / "sheets"
+    sheets.mkdir()
+    Image.new("RGB", (10, 10)).save(sheets / "a.png")
+    monkeypatch.setattr(run_homr, "HOMR", make_fake_homr(tmp_path, works=True))
+    out = tmp_path / "out"
+    assert run_homr.main(["run_homr.py", str(sheets), str(out)]) == 0
+    assert (out / "a.musicxml").exists()
+    rows = list(csv.reader((out / "results.csv").open()))
+    assert rows[1][:4] == ["a.png", rows[1][1], "True", "a.musicxml"]
+
+
+def test_main_default_output_is_a_subfolder(tmp_path, monkeypatch):
+    Image.new("RGB", (10, 10)).save(tmp_path / "a.png")
+    monkeypatch.setattr(run_homr, "HOMR", make_fake_homr(tmp_path, works=True))
+    assert run_homr.main(["run_homr.py", str(tmp_path)]) == 0
+    assert (tmp_path / "homr-output" / "results.csv").exists()
