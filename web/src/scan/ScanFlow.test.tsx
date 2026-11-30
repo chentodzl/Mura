@@ -61,7 +61,7 @@ describe('ScanFlow: checking the pages', () => {
     setup([pdf], { pagesPerFile: 3 })
 
     expect(await screen.findByRole('heading', { name: '3 pages found in Aurora.pdf' })).toBeInTheDocument()
-    expect(screen.getByText("Remove any page that isn't music, e.g. a cover.")).toBeInTheDocument()
+    expect(screen.getByText("Remove any page that isn't music, e.g. a cover. Drag to reorder.")).toBeInTheDocument()
     expect(pageLabels()).toEqual(['Page 1', 'Page 2', 'Page 3'])
     expect(screen.queryByRole('button', { name: '+ Add a page' })).not.toBeInTheDocument()
     expect(screen.getByText('Reading takes about 20 seconds a page.')).toBeInTheDocument()
@@ -130,10 +130,24 @@ describe('ScanFlow: checking the pages', () => {
     expect(first).toBe('b.jpg#1')
   })
 
-  it('does not let PDF pages be reordered', async () => {
-    setup([pdf], { pagesPerFile: 2 })
-    await screen.findByRole('heading', { name: '2 pages found in Aurora.pdf' })
-    expect(screen.queryByLabelText(/Drag/)).not.toBeInTheDocument()
+  it('lets PDF pages be dragged into order too', async () => {
+    const { user, scanPage } = setup([pdf], { pagesPerFile: 3 })
+    const items = await screen.findAllByRole('listitem')
+    items.forEach((item, i) => {
+      item.getBoundingClientRect = () => ({ left: i * 140, top: 0, width: 120, height: 156 }) as DOMRect
+    })
+    // Drag page 3 to the front
+    const third = screen.getByLabelText(/^Page 3\. Drag/)
+    fireEvent.pointerDown(third, { pointerId: 1, clientX: 340, clientY: 70 })
+    fireEvent.pointerMove(third, { pointerId: 1, clientX: 20, clientY: 70 })
+    fireEvent.pointerUp(third, { pointerId: 1 })
+
+    await user.click(screen.getByRole('button', { name: 'Read the music' }))
+    await screen.findByRole('heading', { name: 'Read 3 pages' })
+    const order = await Promise.all(
+      vi.mocked(scanPage).mock.calls.map(([image]) => (image as Blob).text()),
+    )
+    expect(order).toEqual(['Aurora.pdf#3', 'Aurora.pdf#1', 'Aurora.pdf#2'])
   })
 
   it("explains when a photo can't be opened", async () => {

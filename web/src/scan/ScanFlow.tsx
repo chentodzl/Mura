@@ -1,6 +1,6 @@
 // Bringing in a PDF or photos: check the pages, read the music, then see what came out.
 //
-//   pages    the pages found, to remove a cover or add, remove and order photos
+//   pages    the pages found: remove a cover, drag pages into order, add photos
 //   reading  each page goes to the scanner in turn (about 20 s a page)
 //   failed   a page couldn't be read: retake, remove or try again
 //   ready    how many bars came out, and how many Murora is unsure about
@@ -219,7 +219,7 @@ export function ScanFlow({
     addInput.current?.click()
   }
 
-  // Dragging photos into order (pointer), or moving one with the arrow keys
+  // Dragging pages into order (pointer), or moving one with the arrow keys
   function movePage(id: string, to: number) {
     setPages((current) => {
       const from = current.findIndex((p) => p.id === id)
@@ -228,7 +228,7 @@ export function ScanFlow({
   }
 
   function startDrag(event: PointerEvent<HTMLElement>, id: string) {
-    if (isPdf || (event.target as HTMLElement).closest('button')) return
+    if ((event.target as HTMLElement).closest('button')) return
     event.currentTarget.setPointerCapture?.(event.pointerId)
     setDragId(id)
   }
@@ -294,10 +294,10 @@ export function ScanFlow({
             className={`scan-page${dragId === page.id ? ' is-dragging' : ''}${reading ? ' is-reading' : ''}`}
           >
             <div
-              className={`scan-page-image${step === 'pages' && !isPdf ? ' can-drag' : ''}`}
-              tabIndex={step === 'pages' && !isPdf ? 0 : undefined}
+              className={`scan-page-image${step === 'pages' ? ' can-drag' : ''}`}
+              tabIndex={step === 'pages' ? 0 : undefined}
               aria-label={
-                step === 'pages' && !isPdf
+                step === 'pages'
                   ? `Page ${index + 1}. Drag, or use the arrow keys, to move it.`
                   : undefined
               }
@@ -305,7 +305,7 @@ export function ScanFlow({
               onPointerMove={step === 'pages' ? drag : undefined}
               onPointerUp={() => setDragId(null)}
               onPointerCancel={() => setDragId(null)}
-              onKeyDown={step === 'pages' && !isPdf ? (event) => keyMove(event, page.id, index) : undefined}
+              onKeyDown={step === 'pages' ? (event) => keyMove(event, page.id, index) : undefined}
             >
               <img src={page.url} alt="" draggable={false} />
               {step === 'pages' && (
@@ -356,7 +356,7 @@ export function ScanFlow({
         </h2>
         <p className="scan-note">
           {isPdf
-            ? "Remove any page that isn't music, e.g. a cover."
+            ? "Remove any page that isn't music, e.g. a cover. Drag to reorder."
             : 'Add every page of the piece. Drag to reorder.'}
         </p>
         {thumbnails()}
