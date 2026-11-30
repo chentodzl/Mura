@@ -23,9 +23,11 @@ import { moveItem, nearestIndex } from './reorder'
 import { ScanError, scanPage as realScanPage, type ScanErrorKind, type ScanPage } from './scanClient'
 import { SECONDS_PER_PAGE, timeLeftText } from './progress'
 import { checkScore, mergePages, type ScoreCheck } from './scoreXml'
+import { ReviewScreen } from '../review/ReviewScreen'
+import { finishReview, startReview, type ReviewState } from '../review/reviewState'
 
 type Page = PreparedPage & { url: string }
-type Step = 'preparing' | 'pages' | 'reading' | 'failed' | 'ready'
+type Step = 'preparing' | 'pages' | 'reading' | 'failed' | 'ready' | 'review'
 type Failure = { pageId: string; kind: ScanErrorKind }
 
 type Props = {
@@ -67,7 +69,8 @@ export function ScanFlow({
   const [currentStart, setCurrentStart] = useState(0)
   const [now, setNow] = useState(0)
   const [failure, setFailure] = useState<Failure | null>(null)
-  const [result, setResult] = useState<{ file: File; check: ScoreCheck } | null>(null)
+  // The read music, how it checked out, and the review so far (kept when going back)
+  const [result, setResult] = useState<{ check: ScoreCheck; review: ReviewState } | null>(null)
   const [dragId, setDragId] = useState<string | null>(null)
 
   const results = useRef(new Map<string, string>())
@@ -132,13 +135,10 @@ export function ScanFlow({
   const finish = useCallback(
     (ordered: Page[]) => {
       const xml = mergePages(ordered.map((page) => results.current.get(page.id)!))
-      const file = new File([xml], `${name}.musicxml`, {
-        type: 'application/vnd.recordare.musicxml+xml',
-      })
-      setResult({ file, check: checkScore(xml) })
+      setResult({ check: checkScore(xml), review: startReview(xml) })
       setStep('ready')
     },
-    [name],
+    [],
   )
 
   // Read each page not read yet, in order
@@ -459,7 +459,8 @@ export function ScanFlow({
     )
   } else if (step === 'ready' && result) {
     const { bars, unsure } = result.check
-    const open = () => onDone(result.file)
+    // Skipping the review still keeps Murora's own choices (rhythm problems: pitch and tempo)
+    const open = () => onDone(finishReview(result.review, name))
     body = (
       <div className="scan-ready">
         <div className="scan-ready-mark" aria-hidden="true">
@@ -485,7 +486,7 @@ export function ScanFlow({
         )}
         {unsure.length > 0 ? (
           <>
-            <button type="button" className="button" onClick={open}>
+            <button type="button" className="button" onClick={() => setStep('review')}>
               {unsure.length === 1 ? 'Check the bar' : `Check the ${unsure.length} bars`}
             </button>
             <button type="button" className="button-link scan-skip" onClick={open}>
@@ -498,6 +499,21 @@ export function ScanFlow({
           </button>
         )}
       </div>
+    )
+  }
+
+  if (step === 'review' && result) {
+    return (
+      <ReviewScreen
+        initial={result.review}
+        pages={pages.map((page) => ({ url: page.url }))}
+        name={name}
+        onBack={(review) => {
+          setResult({ ...result, review })
+          setStep('ready')
+        }}
+        onDone={onDone}
+      />
     )
   }
 

@@ -1,0 +1,235 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { readBarChecks } from './barChecks'
+import { ReviewScreen } from './ReviewScreen'
+import { startReview } from './reviewState'
+import { noteName, parseScore } from './scoreEdit'
+
+// The real sheet needs a browser to draw; this one offers a button per bar and a note to tap,
+// and shows what the screen asked it to highlight
+vi.mock('./ReviewSheet', () => ({
+  ReviewSheet: (props: {
+    xml: string
+    marks: Map<number, string>
+    labels: Map<number, string>
+    selectedBars: number[]
+    onBarTap: (bar: number) => void
+    onNoteTap: (ref: { part: number; bar: number; index: number }) => void
+  }) => {
+    const bars = (props.xml.match(/<measure /g) ?? []).length
+    return (
+      <div>
+        {Array.from({ length: bars }, (_, i) => (
+          <button type="button" key={i} onClick={() => props.onBarTap(i + 1)}>
+            tap bar {i + 1}
+          </button>
+        ))}
+        <button type="button" onClick={() => props.onNoteTap({ part: 0, bar: 6, index: 0 })}>
+          tap a note in bar 6
+        </button>
+        <output data-testid="marks">{JSON.stringify([...props.marks])}</output>
+        <output data-testid="labels">{JSON.stringify([...props.labels])}</output>
+        <output data-testid="selected">{JSON.stringify(props.selectedBars)}</output>
+      </div>
+    )
+  },
+}))
+
+const note = (step: string, octave: number, beats: number) =>
+  `<note><pitch><step>${step}</step><octave>${octave}</octave></pitch><duration>${beats}</duration><type>quarter</type><voice>1</voice><!-- imgpos: ${100 * beats}, 200 --></note>`
+const rest = (extra = '') => `${extra}<note><rest measure="yes"/><duration>4</duration><voice>1</voice></note>`
+
+// Bars 1–2 read in bass clef, bar 3 short a beat, bars 4–5 a 2-bar rest, bar 6 fine
+const XML = `<score-partwise><part-list/><part id="P1">
+  <measure number="1"><attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>F</sign><line>4</line></clef></attributes>${note('G', 2, 4)}</measure>
+  <measure number="2">${note('B', 2, 4)}</measure>
+  <measure number="3"><attributes><clef><sign>G</sign><line>2</line></clef></attributes>${note('C', 5, 3)}</measure>
+  <measure number="4">${rest('<attributes><measure-style><multiple-rest>2</multiple-rest></measure-style></attributes>')}</measure>
+  <measure number="5">${rest()}</measure>
+  <measure number="6">${note('D', 5, 4)}</measure>
+  <measure number="7">${note('E', 5, 4)}</measure>
+</part></score-partwise>`
+
+function setup() {
+  const onBack = vi.fn()
+  const onDone = vi.fn()
+  render(
+    <ReviewScreen
+      initial={startReview(XML)}
+      pages={[{ url: 'blob:page-1' }]}
+      name="Jayden Normal"
+      onBack={onBack}
+      onDone={onDone}
+    />,
+  )
+  return { onBack, onDone, user: userEvent.setup() }
+}
+
+const heading = (name: string | RegExp) => screen.getByRole('heading', { name })
+const panel = () => within(screen.getByRole('region', { name: 'Check this bar' }))
+const header = () => within(screen.getByRole('banner'))
+const json = (id: string) => JSON.parse(screen.getByTestId(id).textContent ?? 'null')
+
+async function finish(user: ReturnType<typeof userEvent.setup>, onDone: ReturnType<typeof vi.fn>) {
+  await user.click(header().getByRole('button', { name: 'Done' }))
+  await user.click(screen.getByRole('button', { name: 'Start practising' }))
+  return parseScore(await (onDone.mock.calls[0][0] as File).text())
+}
+
+describe('ReviewScreen', () => {
+  it('starts at the first thing to check', () => {
+    setup()
+    expect(heading('Check your music')).toBeInTheDocument()
+    expect(heading('Bars 1–2 · bass clef?')).toBeInTheDocument()
+    expect(screen.getByText('Bars 1–2 · 1 of 3 to check')).toBeInTheDocument()
+    expect(json('marks')).toEqual([[1, 'unsure'], [2, 'unsure'], [3, 'unsure'], [4, 'unsure']])
+    expect(json('selected')).toEqual([1, 2])
+  })
+
+  it('puts the treble clef back, then goes on to the next item', async () => {
+    const { user, onDone } = setup()
+    await user.click(screen.getByRole('button', { name: 'Change to treble clef' }))
+
+    expect(heading('Bar 3 · the notes don’t add up')).toBeInTheDocument()
+    expect(json('marks')).toContainEqual([1, 'done'])
+    const doc = await finish(user, onDone)
+    expect(noteName(doc, { part: 0, bar: 1, index: 0 })).toBe('E4')
+    expect(noteName(doc, { part: 0, bar: 2, index: 0 })).toBe('G4')
+  })
+
+  it('can keep the clef as it is', async () => {
+    const { user, onDone } = setup()
+    await user.click(screen.getByRole('button', { name: 'Bass clef is right' }))
+    const doc = await finish(user, onDone)
+    expect(noteName(doc, { part: 0, bar: 1, index: 0 })).toBe('G2')
+  })
+
+  it('checks a bar with a rhythm problem for pitch and tempo, set by Murora', async () => {
+    const { user } = setup()
+    await user.click(screen.getByRole('button', { name: 'Next bar to check' }))
+
+    const chosen = panel().getByRole('button', { pressed: true })
+    expect(chosen).toHaveTextContent('Pitch and tempo')
+    expect(chosen).toHaveTextContent('Set by Murora')
+    expect(json('labels')).toEqual([[3, 'Pitch and tempo']])
+
+    await user.click(screen.getByRole('button', { name: 'Pitch only' }))
+    expect(panel().getByRole('button', { pressed: true })).toHaveTextContent(/^Pitch only$/)
+    expect(json('labels')).toEqual([[3, 'Pitch only']])
+  })
+
+  it('fixes a rest count, moving later bars along', async () => {
+    const { user, onDone } = setup()
+    await user.click(screen.getByRole('button', { name: 'Previous bar to check' }))
+    expect(heading('Bar 4 · a rest for 2 bars')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'More bars' }))
+    await user.click(screen.getByRole('button', { name: 'More bars' }))
+    expect(heading('Bar 4 · a rest for 4 bars')).toBeInTheDocument()
+    await user.click(panel().getByRole('button', { name: 'Done' }))
+
+    const doc = await finish(user, onDone)
+    expect(doc.getElementsByTagName('measure')).toHaveLength(9)
+    expect(doc.getElementsByTagName('multiple-rest')[0].textContent).toBe('4')
+    expect(noteName(doc, { part: 0, bar: 8, index: 0 })).toBe('D5') // was bar 6
+  })
+
+  it('steps through the items with the arrows', async () => {
+    const { user } = setup()
+    const next = screen.getByRole('button', { name: 'Next bar to check' })
+    await user.click(next)
+    expect(screen.getByText('Bar 3 · 2 of 3 to check')).toBeInTheDocument()
+    await user.click(next)
+    expect(screen.getByText('Bar 4 · 3 of 3 to check')).toBeInTheDocument()
+    await user.click(next)
+    expect(screen.getByText('Bars 1–2 · 1 of 3 to check')).toBeInTheDocument()
+  })
+
+  it('lets any bar be set, by tapping it', async () => {
+    const { user } = setup()
+    await user.click(screen.getByRole('button', { name: 'tap bar 6' }))
+    expect(heading('Bar 6')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Skip this bar' }))
+    expect(json('labels')).toContainEqual([6, 'Skip this bar'])
+
+    await user.click(panel().getByRole('button', { name: 'Done' }))
+    expect(heading('Bars 1–2 · bass clef?')).toBeInTheDocument()
+  })
+
+  it('tapping a flagged bar opens its item', async () => {
+    const { user } = setup()
+    await user.click(screen.getByRole('button', { name: 'tap bar 4' }))
+    expect(heading('Bar 4 · a rest for 2 bars')).toBeInTheDocument()
+  })
+
+  it('moves a tapped note up a step and gives it a flat', async () => {
+    const { user, onDone } = setup()
+    await user.click(screen.getByRole('button', { name: 'tap a note in bar 6' }))
+    expect(heading('Note in bar 6: D5')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Up a step' }))
+    await user.click(screen.getByRole('button', { name: 'Flat' }))
+    expect(heading('Note in bar 6: E♭5')).toBeInTheDocument()
+    await user.click(panel().getByRole('button', { name: 'Done' }))
+
+    expect(heading('Bars 1–2 · bass clef?')).toBeInTheDocument()
+    const doc = await finish(user, onDone)
+    expect(noteName(doc, { part: 0, bar: 6, index: 0 })).toBe('E♭5')
+  })
+
+  it('saves the bar checks in the finished sheet, named after the music', async () => {
+    const { user, onDone } = setup()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Whole piece:' }), 'Pitch only')
+    const doc = await finish(user, onDone)
+
+    expect((onDone.mock.calls[0][0] as File).name).toBe('Jayden Normal.musicxml')
+    const checks = readBarChecks(doc)
+    expect(checks.piece).toBe('pitch-only')
+    expect([...checks.bars]).toEqual([[3, 'pitch-and-tempo']])
+  })
+
+  it('sums up before practising, and says what is still open', async () => {
+    const { user } = setup()
+    await user.click(header().getByRole('button', { name: 'Done' }))
+    expect(heading('3 items still to check')).toBeInTheDocument()
+    expect(
+      screen.getByText('Murora will check every bar fully, except bar 3: pitch and tempo. You can change any bar later.'),
+    ).toBeInTheDocument()
+  })
+
+  it('says when everything has been checked', async () => {
+    const { user } = setup()
+    await user.click(screen.getByRole('button', { name: 'Change to treble clef' }))
+    await user.click(screen.getByRole('button', { name: 'Done with this bar' }))
+    await user.click(panel().getByRole('button', { name: 'Done' })) // the rest count, as it is
+    expect(heading('All 3 items checked')).toBeInTheDocument()
+    expect(screen.getByText('All checked')).toBeInTheDocument()
+  })
+
+  it('hands back everything done so far when going back', async () => {
+    const { user, onBack } = setup()
+    await user.click(screen.getByRole('button', { name: 'Change to treble clef' }))
+    await user.click(screen.getByRole('button', { name: /back/i }))
+
+    const state = onBack.mock.calls[0][0]
+    expect(state.done).toEqual(['clef-0-1-1'])
+    expect(state.xml).toContain('<sign>G</sign>')
+  })
+
+  it('shows the original page with the unsure bars marked', async () => {
+    const { user } = setup()
+    await user.click(screen.getByRole('button', { name: 'Original' }))
+
+    const image = screen.getByRole('img', { name: 'Page 1 of your music' })
+    expect(image).toHaveAttribute('src', 'blob:page-1')
+    expect(screen.getByText('Your page as you brought it in. Fixes are made on the scanned version.')).toBeInTheDocument()
+
+    // Boxes appear once the image's size is known
+    Object.defineProperty(image, 'naturalWidth', { value: 1000 })
+    Object.defineProperty(image, 'naturalHeight', { value: 1300 })
+    fireEvent.load(image)
+    await user.click(screen.getByRole('button', { name: 'Bar 3' }))
+    expect(heading('Bar 3 · the notes don’t add up')).toBeInTheDocument()
+  })
+})

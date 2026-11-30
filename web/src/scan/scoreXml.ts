@@ -73,8 +73,6 @@ export function checkScore(xml: string): ScoreCheck {
     let beats = 4
     let beatType = 4
     let restBarsLeft = 0 // bars still covered by a multi-bar rest
-    const clefs = new Map<string, string>() // staff -> clef now
-    const clefPerBar: Map<string, string>[] = []
 
     measures.forEach((measure, index) => {
       const bar = index + 1
@@ -86,12 +84,7 @@ export function checkScore(xml: string): ScoreCheck {
           beats = Number(text(time, 'beats'))
           beatType = Number(text(time, 'beat-type')) || 4
         }
-        for (const clef of Array.from(attributes.getElementsByTagName('clef'))) {
-          const staff = clef.getAttribute('number') ?? '1'
-          clefs.set(staff, `${text(clef, 'sign')}${text(clef, 'line') ?? ''}`)
-        }
       }
-      clefPerBar.push(new Map(clefs))
 
       const multiRest = Number(measure.getElementsByTagName('multiple-rest')[0]?.textContent)
       if (multiRest > 0) {
@@ -127,25 +120,64 @@ export function checkScore(xml: string): ScoreCheck {
       }
     })
 
-    // The clef most bars use, per staff; bars in another clef are suspect
-    const usual = new Map<string, string>()
-    for (const staff of new Set(clefPerBar.flatMap((bar) => [...bar.keys()]))) {
-      const counts = new Map<string, number>()
-      for (const bar of clefPerBar) {
-        const clef = bar.get(staff)
-        if (clef) counts.set(clef, (counts.get(clef) ?? 0) + 1)
-      }
-      usual.set(staff, [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0])
-    }
-    clefPerBar.forEach((bar, index) => {
-      for (const [staff, clef] of bar) {
-        if (clef !== usual.get(staff)) flag(index + 1, 'clef')
-      }
-    })
+  }
+
+  for (const run of unusualClefRuns(xml)) {
+    for (const bar of run.bars) flag(bar, 'clef')
   }
 
   const unsure = [...reasons.entries()]
     .sort((a, b) => a[0] - b[0])
     .map(([bar, why]) => ({ bar, reasons: [...why] }))
   return { bars: barCount, unsure }
+}
+
+export type Clef = { sign: string; line: number }
+/** Bars in a row read in a clef other than the one most of the piece uses, per staff. */
+export type ClefRun = { part: number; staff: string; bars: number[]; found: Clef; usual: Clef }
+
+export function unusualClefRuns(xml: string): ClefRun[] {
+  const runs: ClefRun[] = []
+  childElements(parse(xml).documentElement, 'part').forEach((part, partIndex) => {
+    // The clef each staff is in at each bar
+    const now = new Map<string, Clef>()
+    const perBar: Map<string, Clef>[] = []
+    for (const measure of childElements(part, 'measure')) {
+      for (const clef of Array.from(measure.getElementsByTagName('clef'))) {
+        now.set(clef.getAttribute('number') ?? '1', {
+          sign: text(clef, 'sign') ?? 'G',
+          line: Number(text(clef, 'line') ?? 2),
+        })
+      }
+      perBar.push(new Map(now))
+    }
+    const key = (clef: Clef) => `${clef.sign}${clef.line}`
+    for (const staff of new Set(perBar.flatMap((bar) => [...bar.keys()]))) {
+      // The clef most bars use
+      const counts = new Map<string, { clef: Clef; count: number }>()
+      for (const bar of perBar) {
+        const clef = bar.get(staff)
+        if (!clef) continue
+        const entry = counts.get(key(clef)) ?? { clef, count: 0 }
+        entry.count += 1
+        counts.set(key(clef), entry)
+      }
+      const usual = [...counts.values()].sort((a, b) => b.count - a.count)[0].clef
+      let run: ClefRun | null = null
+      perBar.forEach((bar, index) => {
+        const clef = bar.get(staff)
+        if (clef && key(clef) !== key(usual)) {
+          if (run && key(run.found) === key(clef) && run.bars.at(-1) === index) {
+            run.bars.push(index + 1)
+          } else {
+            run = { part: partIndex, staff, bars: [index + 1], found: clef, usual }
+            runs.push(run)
+          }
+        } else {
+          run = null
+        }
+      })
+    }
+  })
+  return runs
 }

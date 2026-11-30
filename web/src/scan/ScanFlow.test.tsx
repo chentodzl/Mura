@@ -4,6 +4,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { PageError, type PreparedPage } from './pages'
 import { ScanError, type ScanPage } from './scanClient'
 import { ScanFlow } from './ScanFlow'
+import { FakeOpenSheetMusicDisplay } from '../test/mockOsmd'
+
+vi.mock('opensheetmusicdisplay', () => ({
+  OpenSheetMusicDisplay: FakeOpenSheetMusicDisplay,
+}))
 import { timeLeftText } from './progress'
 
 // One bar of 4/4 from the "scanner"; `beats` < 4 makes a bar Murora is unsure about
@@ -219,6 +224,29 @@ describe('ScanFlow: reading', () => {
     const xml = await file.text()
     expect(xml.indexOf('Aurora.pdf#1')).toBeLessThan(xml.indexOf('Aurora.pdf#2'))
     expect(xml).toContain('new-page="yes"')
+  })
+
+  it('opens the review screen to check the unsure bars, and back again', async () => {
+    const scanPage = fakeScanner((label) => pageXml(label, 5)) // bar 1 too long
+    const { user } = setup([photo('p.jpg')], { scanPage })
+    await user.click(await screen.findByRole('button', { name: 'Read the music' }))
+    await user.click(await screen.findByRole('button', { name: 'Check the bar' }))
+
+    expect(screen.getByRole('heading', { name: 'Check your music' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Bar 1 · the notes don’t add up' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /back/i }))
+    expect(screen.getByRole('heading', { name: 'Read 1 page' })).toBeInTheDocument()
+  })
+
+  it('skipping the review still checks rhythm problems for pitch and tempo', async () => {
+    const scanPage = fakeScanner((label) => pageXml(label, 5)) // bar 1 too long
+    const { user, onDone } = setup([photo('p.jpg')], { scanPage })
+    await user.click(await screen.findByRole('button', { name: 'Read the music' }))
+    await user.click(await screen.findByRole('button', { name: 'Skip and start practising' }))
+
+    const xml = await (onDone.mock.calls[0][0] as File).text()
+    expect(xml).toContain('<miscellaneous-field name="murora-bar-checks">1:pitch-and-tempo</miscellaneous-field>')
   })
 
   it('says when Murora is sure about every bar', async () => {
