@@ -68,3 +68,21 @@ describe('theme colours', () => {
     expect(colours['color-wrong']).not.toBe(colours['color-accent'])
   })
 })
+
+// The rules written for one selector, e.g. ".review-panel"
+function rulesFor(selector: string): string {
+  const start = css.indexOf(`\n${selector} {`)
+  return start < 0 ? '' : css.slice(start, css.indexOf('}', start))
+}
+
+describe('review panel', () => {
+  it('floats as a bubble just above the bottom, not stuck to the edge', () => {
+    const rules = rulesFor('.review-panel')
+    expect(rules).toContain('position: sticky')
+    expect(rules).toContain('bottom: 1rem') // a gap below
+    expect(rules).toContain('width: min(72rem, 100% - 2rem)') // a gap on both sides
+    expect(rules).toContain('border-radius: 20px')
+    expect(rules).toContain('box-shadow')
+    expect(rules).not.toContain('border-top')
+  })
+})
