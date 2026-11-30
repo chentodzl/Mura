@@ -1549,6 +1549,16 @@ a {
     0 2px 6px rgb(47 46 46 / 0.08);
 }
 
+/* Buttons in the bubble sit beside the level choices, so they're smaller than the big
+   red buttons elsewhere. The text stays large and bold: white on the light red is only
+   readable enough (WCAG) at 18.7 px bold or more. 44 px tall is the comfortable size
+   for a finger on an iPad. */
+.review-panel .button {
+  min-height: 2.75rem;
+  padding: 0.45rem 1.1rem;
+  font-size: 1.17rem;
+}
+
 .review-panel-title {
   font-size: 1.1rem;
   margin-bottom: 0.3rem;

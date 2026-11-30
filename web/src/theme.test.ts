@@ -86,3 +86,18 @@ describe('review panel', () => {
     expect(rules).not.toContain('border-top')
   })
 })
+
+describe('buttons in the review bubble', () => {
+  const rules = rulesFor('.review-panel .button')
+
+  it('are smaller than the big buttons, about the height of the level choices', () => {
+    expect(rules).toContain('padding: 0.45rem 1.1rem')
+    expect(rules).toContain('min-height: 2.75rem') // 44 px: comfortable for a finger
+  })
+
+  it('keep their text large enough to read white on light red', () => {
+    // WCAG "large text" is 18.66 px bold; the buttons are bold already
+    const size = Number(/font-size:\s*([\d.]+)rem/.exec(rules)?.[1])
+    expect(size * 16).toBeGreaterThanOrEqual(18.66)
+  })
+})
