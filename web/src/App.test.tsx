@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { preparePages } from './scan/pages'
 import { loadOpenSheet, saveOpenSheet } from './storage/openSheet'
+import { loadScan } from './storage/scanProgress'
 import { FakeOpenSheetMusicDisplay, osmdMock } from './test/mockOsmd'
 
 vi.mock('opensheetmusicdisplay', () => ({
@@ -193,6 +194,45 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'second.mxl' })).toBeInTheDocument()
     await waitFor(() => expect(osmdMock.render).toHaveBeenCalledTimes(2))
     expect(osmdMock.destroy).toHaveBeenCalledTimes(1) // the first sheet was cleaned up
+  })
+
+  describe('remembering a scan in progress', () => {
+    it('comes back to the scanning screens after a refresh', async () => {
+      const { unmount } = await renderApp()
+      await openFile(new File(['data'], 'Aurora.pdf'))
+      await screen.findByRole('button', { name: 'Read the music' })
+      await waitFor(async () => expect(await loadScan()).not.toBeNull())
+      vi.mocked(preparePages).mockClear()
+
+      unmount() // the refresh
+      render(<App />)
+
+      expect(await screen.findByRole('heading', { name: '1 page found in Aurora.pdf' })).toBeInTheDocument()
+      expect(preparePages).not.toHaveBeenCalled()
+    })
+
+    it('forgets the scan once the music opens', async () => {
+      const user = userEvent.setup()
+      await renderApp()
+      await openFile(new File(['data'], 'Aurora.pdf'))
+      await user.click(await screen.findByRole('button', { name: 'Read the music' }))
+      await user.click(await screen.findByRole('button', { name: 'Start practising' }))
+
+      await waitFor(async () => expect(await loadScan()).toBeNull())
+      expect(screen.getByRole('heading', { name: 'Aurora.musicxml' })).toBeInTheDocument()
+    })
+
+    it('forgets the scan when it is cancelled', async () => {
+      const user = userEvent.setup()
+      await renderApp()
+      await openFile(new File(['data'], 'Aurora.pdf'))
+      await screen.findByRole('button', { name: 'Read the music' })
+      await waitFor(async () => expect(await loadScan()).not.toBeNull())
+
+      await user.click(screen.getByRole('button', { name: /cancel/i }))
+
+      await waitFor(async () => expect(await loadScan()).toBeNull())
+    })
   })
 
   describe('remembering the open sheet', () => {

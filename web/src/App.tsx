@@ -7,13 +7,14 @@ import { SheetView, type SheetInfo } from './sheet/SheetView'
 import { DEFAULT_BEATS_PER_BAR } from './sheet/beatsPerBar'
 import { ScanFlow } from './scan/ScanFlow'
 import { clearOpenSheet, loadOpenSheet, saveOpenSheet } from './storage/openSheet'
+import { clearScan, loadScan, type SavedScan } from './storage/scanProgress'
 
 const steps = ['1. Bring in your music', '2. Play along', '3. See what to fix']
 
 const UNKNOWN_FILE_MESSAGE = "Murora can't open this file. Try a MusicXML file, a PDF or a photo."
 
 // If the browser blocks storage (for example in private browsing), Murora still
-// works: it just won't remember the sheet after a refresh.
+// works: it just won't remember the sheet (or a scan in progress) after a refresh.
 function ignoreStorageError() {}
 
 function App() {
@@ -22,23 +23,26 @@ function App() {
   const [fileError, setFileError] = useState('')
   // Counts opened files, so the sheet starts fresh even when the same file is opened again
   const [openCount, setOpenCount] = useState(0)
-  // True while checking for a sheet saved before a refresh
+  // True while checking for a sheet or scan saved before a refresh
   const [restoring, setRestoring] = useState(true)
   // From the sheet's time signature, for the metronome's count-in and louder beat 1
   const [beatsPerBar, setBeatsPerBar] = useState(DEFAULT_BEATS_PER_BAR)
-  // A PDF or photos being brought in (scanned), shown instead of the page underneath
-  const [scanFiles, setScanFiles] = useState<File[] | null>(null)
+  // A PDF or photos being brought in (scanned), shown instead of the page underneath.
+  // After a refresh it's the saved scan, picked up where it was left.
+  const [scan, setScan] = useState<{ files: File[]; saved?: SavedScan } | null>(null)
 
-  // Bring back the sheet that was open before a refresh
+  // Bring back the sheet that was open, and any scan in progress, from before a refresh
   useEffect(() => {
     let cancelled = false
-    loadOpenSheet()
-      .then((saved) => {
-        if (cancelled || !saved) return
-        setFile(saved)
-        setOpenCount((count) => count + 1)
+    Promise.all([loadOpenSheet().catch(() => null), loadScan().catch(() => null)])
+      .then(([sheet, saved]) => {
+        if (cancelled) return
+        if (sheet) {
+          setFile(sheet)
+          setOpenCount((count) => count + 1)
+        }
+        if (saved) setScan({ files: [], saved })
       })
-      .catch(ignoreStorageError)
       .finally(() => {
         if (!cancelled) setRestoring(false)
       })
@@ -83,15 +87,21 @@ function App() {
       openSheet(chosen[0])
     } else if (kinds.every((kind) => kind === 'scan')) {
       setFileError('')
-      setScanFiles(chosen)
+      clearScan().catch(ignoreStorageError) // a new scan replaces any earlier one
+      setScan({ files: chosen })
     } else {
       setFileError(UNKNOWN_FILE_MESSAGE)
     }
   }
 
+  function leaveScan() {
+    clearScan().catch(ignoreStorageError)
+    setScan(null)
+  }
+
   // The scanned music opens like any MusicXML file (and is remembered the same way)
   function scanDone(scanned: File) {
-    setScanFiles(null)
+    leaveScan()
     openSheet(scanned)
   }
 
@@ -120,8 +130,8 @@ function App() {
     </p>
   )
 
-  if (scanFiles) {
-    return <ScanFlow files={scanFiles} onDone={scanDone} onCancel={() => setScanFiles(null)} />
+  if (scan) {
+    return <ScanFlow files={scan.files} saved={scan.saved} onDone={scanDone} onCancel={leaveScan} />
   }
 
   return (

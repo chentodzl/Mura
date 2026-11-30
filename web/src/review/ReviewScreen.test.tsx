@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { readBarChecks } from './barChecks'
 import { ReviewScreen } from './ReviewScreen'
-import { startReview } from './reviewState'
+import { startReview, type ReviewState } from './reviewState'
 import { noteName, parseScore } from './scoreEdit'
 
 // The real sheet needs a browser to draw; this one offers a button per bar and a note to tap,
@@ -54,16 +54,18 @@ const XML = `<score-partwise><part-list/><part id="P1">
 function setup() {
   const onBack = vi.fn()
   const onDone = vi.fn()
+  const onChange = vi.fn()
   render(
     <ReviewScreen
       initial={startReview(XML)}
       pages={[{ url: 'blob:page-1' }]}
       name="Jayden Normal"
+      onChange={onChange}
       onBack={onBack}
       onDone={onDone}
     />,
   )
-  return { onBack, onDone, user: userEvent.setup() }
+  return { onBack, onDone, onChange, user: userEvent.setup() }
 }
 
 const heading = (name: string | RegExp) => screen.getByRole('heading', { name })
@@ -97,6 +99,15 @@ describe('ReviewScreen', () => {
     const doc = await finish(user, onDone)
     expect(noteName(doc, { part: 0, bar: 1, index: 0 })).toBe('E4')
     expect(noteName(doc, { part: 0, bar: 2, index: 0 })).toBe('G4')
+  })
+
+  it('passes on each fix as it is made, so it can be saved', async () => {
+    const { user, onChange } = setup()
+    await user.click(screen.getByRole('button', { name: 'Change to treble clef' }))
+
+    const latest = onChange.mock.lastCall![0] as ReviewState
+    expect(latest.done).toHaveLength(1)
+    expect(noteName(parseScore(latest.xml), { part: 0, bar: 1, index: 0 })).toBe('E4')
   })
 
   it('can keep the clef as it is', async () => {

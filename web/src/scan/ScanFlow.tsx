@@ -7,11 +7,13 @@
 //
 // The finished score is handed back as a MusicXML File, so the rest of the app
 // opens it like any other MusicXML file.
+//
+// Progress is saved on the device as it goes, so a refresh comes back to the same
+// screen (reading carries on from the next page not read yet).
 
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -25,6 +27,7 @@ import { SECONDS_PER_PAGE, timeLeftText } from './progress'
 import { checkScore, mergePages, type ScoreCheck } from './scoreXml'
 import { ReviewScreen } from '../review/ReviewScreen'
 import { finishReview, startReview, type ReviewState } from '../review/reviewState'
+import { saveScanPages, saveScanProgress, type SavedScan } from '../storage/scanProgress'
 
 type Page = PreparedPage & { url: string }
 type Step = 'preparing' | 'pages' | 'reading' | 'failed' | 'ready' | 'review'
@@ -32,6 +35,7 @@ type Failure = { pageId: string; kind: ScanErrorKind }
 
 type Props = {
   files: File[]
+  saved?: SavedScan // a scan saved before a refresh, picked up where it was left
   onDone: (file: File) => void
   onCancel: () => void
   // Swappable for tests
@@ -54,8 +58,13 @@ function prepareError(error: unknown) {
   return "Murora can't open this photo. Try a JPG or PNG photo."
 }
 
+// If the browser blocks storage (for example in private browsing), scanning still
+// works: it just starts over after a refresh.
+function ignoreStorageError() {}
+
 export function ScanFlow({
   files,
+  saved,
   onDone,
   onCancel,
   preparePages = realPreparePages,
@@ -79,9 +88,12 @@ export function ScanFlow({
   const addInput = useRef<HTMLInputElement>(null)
   const replaceId = useRef<string | null>(null)
   const pageRefs = useRef(new Map<string, HTMLElement>())
+  // Reading, for picking up a saved scan (that runs once, so it can't depend on read)
+  const readRef = useRef<(ordered: Page[]) => Promise<void>>(async () => {})
 
-  const isPdf = useMemo(() => files[0]?.name.toLowerCase().endsWith('.pdf') ?? false, [files])
-  const name = baseName(files[0]?.name ?? '')
+  const fileName = saved?.fileName ?? files[0]?.name ?? ''
+  const isPdf = fileName.toLowerCase().endsWith('.pdf')
+  const name = baseName(fileName)
 
   const withUrls = useCallback((prepared: PreparedPage[]): Page[] => {
     return prepared.map((page) => {
@@ -96,25 +108,6 @@ export function ScanFlow({
     urls.current.delete(page.url)
     results.current.delete(page.id)
   }, [])
-
-  // Find the pages in the picked file(s)
-  useEffect(() => {
-    let cancelled = false
-    ;(async () => {
-      try {
-        const prepared: PreparedPage[] = []
-        for (const file of files) prepared.push(...(await preparePages(file)))
-        if (cancelled) return
-        setPages(withUrls(prepared))
-        setStep('pages')
-      } catch (error) {
-        if (!cancelled) setOpenError(prepareError(error))
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [files, preparePages, withUrls])
 
   // Stop scanning and free the page images when leaving
   useEffect(() => {
@@ -173,6 +166,62 @@ export function ScanFlow({
     },
     [finish, onCancel, scanPage],
   )
+  useEffect(() => {
+    readRef.current = read
+  }, [read])
+
+  // Find the pages in the picked file(s), or pick up a saved scan
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        if (saved) {
+          const restored = withUrls(saved.pages)
+          results.current = new Map(Object.entries(saved.results))
+          setPages(restored)
+          if (saved.step === 'ready' || saved.step === 'review') {
+            const xml = mergePages(restored.map((page) => results.current.get(page.id)!))
+            setResult({ check: checkScore(xml), review: saved.review ?? startReview(xml) })
+            setStep(saved.step)
+          } else if (saved.step === 'reading') {
+            void readRef.current(restored)
+          } else {
+            setStep('pages')
+          }
+          return
+        }
+        const prepared: PreparedPage[] = []
+        for (const file of files) prepared.push(...(await preparePages(file)))
+        if (cancelled) return
+        saveScanPages(prepared).catch(ignoreStorageError)
+        setPages(withUrls(prepared))
+        setStep('pages')
+      } catch (error) {
+        if (!cancelled) setOpenError(prepareError(error))
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [files, saved, preparePages, withUrls])
+
+  // Save where things are after each change. A refresh while reading (or on a page
+  // that failed) goes back to reading, which skips the pages already read.
+  useEffect(() => {
+    if (step === 'preparing' || openError) return
+    saveScanProgress({
+      fileName,
+      step: step === 'failed' ? 'reading' : step,
+      order: pages.map((page) => page.id),
+      results: Object.fromEntries(results.current),
+      review: result?.review ?? null,
+    }).catch(ignoreStorageError)
+  }, [step, pages, readIds, result, fileName, openError])
+
+  // Each fix on "Check your music", kept as it's made
+  const keepReview = useCallback((review: ReviewState) => {
+    setResult((current) => (current && current.review !== review ? { ...current, review } : current))
+  }, [])
 
   function cancel() {
     abort.current?.abort()
@@ -197,6 +246,7 @@ export function ScanFlow({
     try {
       const prepared: PreparedPage[] = []
       for (const file of picked) prepared.push(...(await preparePages(file)))
+      saveScanPages(prepared).catch(ignoreStorageError)
       const added = withUrls(prepared)
       setAddError('')
       if (replacing) {
@@ -347,12 +397,12 @@ export function ScanFlow({
       </>
     )
   } else if (step === 'preparing') {
-    body = <p className="scan-note" aria-busy="true">Opening {files[0]?.name}…</p>
+    body = <p className="scan-note" aria-busy="true">Opening {fileName}…</p>
   } else if (step === 'pages') {
     body = (
       <>
         <h2 className="scan-heading">
-          {isPdf ? `${plural(pages.length, 'page')} found in ${files[0].name}` : 'Your photos, in playing order'}
+          {isPdf ? `${plural(pages.length, 'page')} found in ${fileName}` : 'Your photos, in playing order'}
         </h2>
         <p className="scan-note">
           {isPdf
@@ -508,6 +558,7 @@ export function ScanFlow({
         initial={result.review}
         pages={pages.map((page) => ({ url: page.url }))}
         name={name}
+        onChange={keepReview}
         onBack={(review) => {
           setResult({ ...result, review })
           setStep('ready')

@@ -1,10 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { PageError, type PreparedPage } from './pages'
 import { ScanError, type ScanPage } from './scanClient'
 import { ScanFlow } from './ScanFlow'
 import { FakeOpenSheetMusicDisplay } from '../test/mockOsmd'
+import { loadScan, type SavedScan } from '../storage/scanProgress'
 
 vi.mock('opensheetmusicdisplay', () => ({
   OpenSheetMusicDisplay: FakeOpenSheetMusicDisplay,
@@ -37,21 +38,33 @@ function fakeScanner(answer?: (label: string) => string | Error): ScanPage & Ret
   })
 }
 
-function setup(files: File[], options: { pagesPerFile?: number; scanPage?: ScanPage } = {}) {
+function setup(
+  files: File[],
+  options: { pagesPerFile?: number; scanPage?: ScanPage; saved?: SavedScan } = {},
+) {
   const onDone = vi.fn()
   const onCancel = vi.fn()
   const preparePages = fakePrepare(options.pagesPerFile)
   const scanPage = options.scanPage ?? fakeScanner()
-  render(
+  const view = render(
     <ScanFlow
       files={files}
+      saved={options.saved}
       onDone={onDone}
       onCancel={onCancel}
       preparePages={preparePages}
       scanPage={scanPage}
     />,
   )
-  return { onDone, onCancel, preparePages, scanPage, user: userEvent.setup() }
+  return { ...view, onDone, onCancel, preparePages, scanPage, user: userEvent.setup() }
+}
+
+// A refresh: once the screen has saved the given step, start it again from what was saved
+async function refresh(unmount: () => void, step: SavedScan['step'], scanPage?: ScanPage) {
+  await waitFor(async () => expect((await loadScan())?.step).toBe(step))
+  unmount()
+  const saved = (await loadScan())!
+  return setup([], { saved, scanPage })
 }
 
 const pdf = new File(['%PDF'], 'Aurora.pdf', { type: 'application/pdf' })
@@ -349,5 +362,69 @@ describe('timeLeftText', () => {
     expect(timeLeftText(60)).toBe('About 1 min left')
     expect(timeLeftText(42)).toBe('About 45 s left')
     expect(timeLeftText(1)).toBe('About 5 s left')
+  })
+})
+
+describe('ScanFlow: after a refresh', () => {
+  it('comes back to the pages, in the order they were put in', async () => {
+    const { user, unmount } = setup([pdf], { pagesPerFile: 3 })
+    await screen.findByRole('heading', { name: '3 pages found in Aurora.pdf' })
+    await user.click(screen.getByRole('button', { name: 'Remove page 1' }))
+    fireEvent.keyDown(screen.getByLabelText(/^Page 2\./), { key: 'ArrowLeft' })
+
+    const again = await refresh(unmount, 'pages')
+
+    expect(await screen.findByRole('heading', { name: '2 pages found in Aurora.pdf' })).toBeInTheDocument()
+    expect(again.preparePages).not.toHaveBeenCalled() // the PDF isn't opened again
+    await again.user.click(screen.getByRole('button', { name: 'Read the music' }))
+    await screen.findByRole('heading', { name: 'Read 2 pages' })
+    const order = vi.mocked(again.scanPage).mock.calls.map(([image]) => image)
+    expect(await Promise.all(order.map((image) => image.text()))).toEqual(['Aurora.pdf#3', 'Aurora.pdf#2'])
+  })
+
+  it('carries on reading, without reading a page twice', async () => {
+    // The first page reads; the second never answers before the refresh
+    const stuck = vi.fn(async (image: Blob) => {
+      const label = await image.text()
+      return label.endsWith('#1') ? pageXml(label) : new Promise<string>(() => {})
+    })
+    const { user, unmount } = setup([pdf], { pagesPerFile: 2, scanPage: stuck })
+    await user.click(await screen.findByRole('button', { name: 'Read the music' }))
+    await screen.findByText('Page 2 of 2')
+    await waitFor(async () => expect(Object.keys((await loadScan())!.results)).toEqual(['Aurora.pdf#1']))
+
+    const scanPage = fakeScanner()
+    await refresh(unmount, 'reading', scanPage)
+
+    expect(await screen.findByRole('heading', { name: 'Read 2 pages' })).toBeInTheDocument()
+    expect(scanPage).toHaveBeenCalledTimes(1)
+    expect(await vi.mocked(scanPage).mock.calls[0][0].text()).toBe('Aurora.pdf#2')
+  })
+
+  it('comes back to the finished reading without reading again', async () => {
+    const { user, unmount } = setup([pdf], { pagesPerFile: 2 })
+    await user.click(await screen.findByRole('button', { name: 'Read the music' }))
+    await screen.findByRole('heading', { name: 'Read 2 pages' })
+
+    const again = await refresh(unmount, 'ready')
+
+    expect(await screen.findByRole('heading', { name: 'Read 2 pages' })).toBeInTheDocument()
+    expect(again.scanPage).not.toHaveBeenCalled()
+    await again.user.click(screen.getByRole('button', { name: 'Start practising' }))
+    expect((again.onDone.mock.calls[0][0] as File).name).toBe('Aurora.musicxml')
+  })
+
+  it('comes back to "Check your music" with the fixes made so far', async () => {
+    const scanPage = fakeScanner((label) => pageXml(label, 5)) // bar 1 too long
+    const { user, unmount } = setup([photo('p.jpg')], { scanPage })
+    await user.click(await screen.findByRole('button', { name: 'Read the music' }))
+    await user.click(await screen.findByRole('button', { name: 'Check the bar' }))
+    await user.click(screen.getByRole('button', { name: 'Done with this bar' }))
+    await waitFor(async () => expect((await loadScan())?.review?.done).toHaveLength(1))
+
+    await refresh(unmount, 'review')
+
+    expect(await screen.findByRole('heading', { name: 'Check your music' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Done with this bar' })).not.toBeInTheDocument()
   })
 })

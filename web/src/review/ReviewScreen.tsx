@@ -2,7 +2,7 @@
 // fix what's easy to fix (a clef, a rest count, a note's pitch), and choose how
 // strictly each bar is checked. A switch shows the player's own page to compare.
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { LEVEL_NAMES, LEVELS, PIECE_LEVELS, levelOf, shiftBars, type Level } from './barChecks'
 import { OriginalPages } from './OriginalPages'
 import { noteKey } from './osmdLayout'
@@ -28,6 +28,7 @@ type Props = {
   initial: ReviewState
   pages: { url: string }[]
   name: string // the sheet's name, without .musicxml
+  onChange?: (state: ReviewState) => void // after each fix, so it can be saved
   onBack: (state: ReviewState) => void
   onDone: (file: File) => void
 }
@@ -36,8 +37,11 @@ function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? '' : 's'}`
 }
 
-export function ReviewScreen({ initial, pages, name, onBack, onDone }: Props) {
+export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }: Props) {
   const [state, setState] = useState(initial)
+  useEffect(() => {
+    onChange?.(state)
+  }, [state, onChange])
   const [view, setView] = useState<'scanned' | 'original'>('scanned')
   const [note, setNote] = useState<NoteRef | null>(null)
   const [restDraft, setRestDraft] = useState<number | null>(null)
