@@ -26,8 +26,52 @@ describe('pageBoxes', () => {
     })
   })
 
-  it('has no box for a bar without positions', () => {
+  it('has no box for a bar without positions when there is no room to place it', () => {
+    // Bar 3's rest comes after the last notes on page 1
     expect(pageBoxes(doc).map((box) => box.bar)).toEqual([1, 2, 4])
+  })
+
+  describe('full-bar rests, which homr gives no positions', () => {
+    const rest = (bars = 0) =>
+      `${bars ? `<attributes><measure-style><multiple-rest>${bars}</multiple-rest></measure-style></attributes>` : ''}<note><rest measure="yes"/><duration>4</duration></note>`
+    const line = '<print new-system="yes"/>'
+    const boxesOf = (...bars: string[]) =>
+      pageBoxes(
+        parseScore(
+          `<score-partwise><part-list/><part id="P1">${bars.map((body, i) => `<measure number="${i + 1}">${body}</measure>`).join('')}</part></score-partwise>`,
+        ),
+      )
+
+    it('sit between the bars either side, on the same line', () => {
+      const boxes = boxesOf(`${at(100, 400)}${at(200, 420)}`, rest(), `${at(600, 390)}${at(700, 400)}`)
+      expect(boxes[1]).toEqual({ bar: 2, page: 0, left: 240, top: 390, right: 560, bottom: 420 })
+    })
+
+    it('share the space when there are two in a row', () => {
+      const boxes = boxesOf(at(100, 400), rest(), rest(), at(700, 400))
+      expect(boxes.map(({ bar, left, right }) => [bar, left, right])).toEqual([
+        [1, 100, 100],
+        [2, 160, 400],
+        [3, 400, 640],
+        [4, 700, 700],
+      ])
+    })
+
+    it('a multi-bar rest at the end of a line is one box, reaching the edge of the music', () => {
+      const boxes = boxesOf(at(100, 400), at(500, 400), rest(3), rest(), rest(), `${line}${at(900, 800)}`)
+      expect(boxes.map((box) => box.bar)).toEqual([1, 2, 3, 6])
+      expect(boxes[2]).toMatchObject({ bar: 3, left: 540, right: 860, top: 400, bottom: 400 })
+    })
+
+    it('a rest at the start of a line reaches back to the left edge of the music', () => {
+      const boxes = boxesOf(`${at(100, 400)}${at(900, 400)}`, `${line}${rest()}`, at(500, 800))
+      expect(boxes[1]).toMatchObject({ bar: 2, left: 140, right: 460, top: 800, bottom: 800 })
+    })
+
+    it('get no box on a line with no notes to place them by', () => {
+      const boxes = boxesOf(at(100, 400), `${line}${rest()}`, `${line}${at(100, 900)}`)
+      expect(boxes.map((box) => box.bar)).toEqual([1, 3])
+    })
   })
 })
 
