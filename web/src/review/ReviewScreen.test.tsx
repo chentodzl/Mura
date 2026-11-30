@@ -69,6 +69,7 @@ function setup() {
 const heading = (name: string | RegExp) => screen.getByRole('heading', { name })
 const panel = () => within(screen.getByRole('region', { name: 'Check this bar' }))
 const header = () => within(screen.getByRole('banner'))
+const levels = () => within(screen.getByRole('group', { name: 'Check this bar for:' }))
 const json = (id: string) => JSON.parse(screen.getByTestId(id).textContent ?? 'null')
 
 async function finish(user: ReturnType<typeof userEvent.setup>, onDone: ReturnType<typeof vi.fn>) {
@@ -109,13 +110,13 @@ describe('ReviewScreen', () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Next bar to check' }))
 
-    const chosen = panel().getByRole('button', { pressed: true })
+    const chosen = levels().getByRole('button', { pressed: true })
     expect(chosen).toHaveTextContent('Pitch and tempo')
     expect(chosen).toHaveTextContent('Set by Murora')
     expect(json('labels')).toEqual([[3, 'Pitch and tempo']])
 
     await user.click(screen.getByRole('button', { name: 'Pitch only' }))
-    expect(panel().getByRole('button', { pressed: true })).toHaveTextContent(/^Pitch only$/)
+    expect(levels().getByRole('button', { pressed: true })).toHaveTextContent(/^Pitch only$/)
     expect(json('labels')).toEqual([[3, 'Pitch only']])
   })
 
@@ -133,6 +134,27 @@ describe('ReviewScreen', () => {
     expect(doc.getElementsByTagName('measure')).toHaveLength(9)
     expect(doc.getElementsByTagName('multiple-rest')[0].textContent).toBe('4')
     expect(noteName(doc, { part: 0, bar: 8, index: 0 })).toBe('D5') // was bar 6
+  })
+
+  it('keeps the bar arrows and the Scanned / Original switch in the panel, always on screen', () => {
+    setup()
+    expect(panel().getByRole('button', { name: 'Previous bar to check' })).toBeInTheDocument()
+    expect(panel().getByRole('button', { name: 'Next bar to check' })).toBeInTheDocument()
+    expect(panel().getByText('Bars 1–2 · 1 of 3 to check')).toBeInTheDocument()
+    const show = within(panel().getByRole('group', { name: 'Show' }))
+    expect(show.getByRole('button', { name: 'Scanned', pressed: true })).toBeInTheDocument()
+    expect(show.getByRole('button', { name: 'Original', pressed: false })).toBeInTheDocument()
+    // The whole-piece setting stays at the top
+    expect(panel().queryByRole('combobox')).not.toBeInTheDocument()
+  })
+
+  it('keeps the same bar selected when switching views', async () => {
+    const { user } = setup()
+    await user.click(screen.getByRole('button', { name: 'Next bar to check' }))
+    await user.click(screen.getByRole('button', { name: 'Original' }))
+    expect(heading('Bar 3 · the notes don’t add up')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Scanned' }))
+    expect(json('selected')).toEqual([3])
   })
 
   it('steps through the items with the arrows', async () => {

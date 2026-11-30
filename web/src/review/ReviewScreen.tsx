@@ -313,22 +313,6 @@ export function ReviewScreen({ initial, pages, name, onBack, onDone }: Props) {
       </header>
 
       <div className="review-toolbar">
-        <div className="review-switch" role="group" aria-label="Show">
-          {(['scanned', 'original'] as const).map((option) => (
-            <button
-              type="button"
-              key={option}
-              aria-pressed={view === option}
-              className={view === option ? 'is-on' : ''}
-              onClick={() => {
-                setView(option)
-                setNote(null)
-              }}
-            >
-              {option === 'scanned' ? 'Scanned' : 'Original'}
-            </button>
-          ))}
-        </div>
         <label className="review-piece">
           Whole piece:
           <select
@@ -344,12 +328,6 @@ export function ReviewScreen({ initial, pages, name, onBack, onDone }: Props) {
             ))}
           </select>
         </label>
-      </div>
-
-      <div className="review-nav">
-        <button type="button" className="review-icon" aria-label="Previous bar to check" onClick={() => step(-1)}>‹</button>
-        <span aria-live="polite">{counter}</span>
-        <button type="button" className="review-icon" aria-label="Next bar to check" onClick={() => step(1)}>›</button>
       </div>
 
       <main className="app-main app-main--wide review-main">
@@ -377,7 +355,31 @@ export function ReviewScreen({ initial, pages, name, onBack, onDone }: Props) {
         )}
       </main>
 
+      {/* Always on screen: which bar, and which version of it, then what to do with it */}
       <section className="review-panel" aria-label="Check this bar">
+        <div className="review-panel-top">
+          <div className="review-nav">
+            <button type="button" className="review-icon" aria-label="Previous bar to check" onClick={() => step(-1)}>‹</button>
+            <span aria-live="polite">{counter}</span>
+            <button type="button" className="review-icon" aria-label="Next bar to check" onClick={() => step(1)}>›</button>
+          </div>
+          <div className="review-switch" role="group" aria-label="Show">
+            {(['scanned', 'original'] as const).map((option) => (
+              <button
+                type="button"
+                key={option}
+                aria-pressed={view === option}
+                className={view === option ? 'is-on' : ''}
+                onClick={() => {
+                  setView(option)
+                  setNote(null)
+                }}
+              >
+                {option === 'scanned' ? 'Scanned' : 'Original'}
+              </button>
+            ))}
+          </div>
+        </div>
         {panel}
       </section>
     </>

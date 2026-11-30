@@ -1,7 +1,7 @@
 // The player's own pages on the review screen, with the bars Murora is unsure about
 // marked where they sit on the page (from homr's note positions, so roughly).
 
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { boxOnPage, type PageBox } from './pageBoxes'
 import type { BarMark } from './ReviewSheet'
 
@@ -16,6 +16,24 @@ type Props = {
 export function OriginalPages({ pages, boxes, marks, selectedBars, onBarTap }: Props) {
   // Each image's own size, to place the boxes once it has loaded
   const [sizes, setSizes] = useState<Record<number, { width: number; height: number }>>({})
+
+  // Keep the selected bar on screen, above the panel at the bottom: straight away when
+  // this view opens (so switching views doesn't land at the top of the page), then
+  // gliding when another bar is picked
+  const first = selectedBars[0]
+  const selectedRef = useRef<HTMLButtonElement>(null)
+  const scrolledBefore = useRef(false)
+  useLayoutEffect(() => {
+    const box = selectedRef.current?.getBoundingClientRect()
+    if (!box) return
+    if (box.top < 80 || box.bottom > window.innerHeight * 0.55) {
+      window.scrollTo({
+        top: window.scrollY + box.top - window.innerHeight * 0.2,
+        behavior: scrolledBefore.current ? 'smooth' : 'auto',
+      })
+    }
+    scrolledBefore.current = true
+  }, [first, sizes])
 
   return (
     <div className="review-original">
@@ -43,6 +61,7 @@ export function OriginalPages({ pages, boxes, marks, selectedBars, onBarTap }: P
                       <button
                         type="button"
                         key={box.bar}
+                        ref={box.bar === first ? selectedRef : undefined}
                         aria-label={`Bar ${box.bar}`}
                         className={`review-page-box${marks.get(box.bar) === 'unsure' ? ' is-unsure' : ''}${selected ? ' is-selected' : ''}`}
                         style={{
