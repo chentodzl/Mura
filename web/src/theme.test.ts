@@ -95,9 +95,8 @@ describe('buttons in the review bubble', () => {
     expect(rules).toContain('min-height: 2.75rem') // 44 px: comfortable for a finger
   })
 
-  it('keep their text large enough to read white on light red', () => {
-    // WCAG "large text" is 18.66 px bold; the buttons are bold already
-    const size = Number(/font-size:\s*([\d.]+)rem/.exec(rules)?.[1])
-    expect(size * 16).toBeGreaterThanOrEqual(18.66)
+  it('use normal-size text like the level choices, in the same light red', () => {
+    expect(rules).toContain('font-size: 1rem')
+    expect(rules).not.toContain('background') // the light red of every button
   })
 })
