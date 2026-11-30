@@ -98,9 +98,27 @@ describe('checkScore', () => {
 describe('mergePages', () => {
   const page = (...bars: string[]) => score(bars)
 
-  it('returns a single page unchanged', () => {
-    const one = page(fullBar)
-    expect(mergePages([one])).toBe(one)
+  it('keeps a single page as it is', () => {
+    const merged = new DOMParser().parseFromString(mergePages([page(fullBar, fullBar)]), 'application/xml')
+    const numbers = Array.from(merged.getElementsByTagName('measure')).map((m) => m.getAttribute('number'))
+    expect(numbers).toEqual(['1', '2'])
+    expect(merged.getElementsByTagName('note')).toHaveLength(2)
+  })
+
+  it("clears homr's made-up instrument names, so the sheet doesn't print them", () => {
+    // How homr names a one-staff part, whatever the instrument
+    const named = (xml: string) =>
+      xml.replace(
+        '<score-part id="P1"/>',
+        '<score-part id="P1"><part-name>Voice</part-name><score-instrument id="P1-I1"><instrument-name>Voice</instrument-name></score-instrument></score-part>',
+      )
+    for (const pages of [[named(page(fullBar))], [named(page(fullBar)), named(page(fullBar))]]) {
+      const merged = new DOMParser().parseFromString(mergePages(pages), 'application/xml')
+      const partName = merged.getElementsByTagName('part-name')
+      expect(partName).toHaveLength(1) // MusicXML needs it, so it stays, empty
+      expect(partName[0].textContent).toBe('')
+      expect(merged.getElementsByTagName('instrument-name')[0].textContent).toBe('')
+    }
   })
 
   it('joins later pages onto the first, numbering bars again', () => {

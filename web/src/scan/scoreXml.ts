@@ -1,5 +1,6 @@
 // Working with the MusicXML that comes back from the scanner:
-// - mergePages: one score from the pages scanned one by one
+// - mergePages: one score from the pages scanned one by one, without homr's made-up
+//   instrument names
 // - checkScore: how many bars, and which ones Murora is unsure about
 
 const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -16,11 +17,19 @@ function text(parent: Element, name: string): string | null {
   return parent.getElementsByTagName(name)[0]?.textContent?.trim() ?? null
 }
 
-/** Joins pages into one score. Each later page starts on a new page, like the original. */
+/**
+ * Joins pages into one score. Each later page starts on a new page, like the original.
+ *
+ * homr can't read the instrument from the page, so it names every one-staff part
+ * "Voice" and every two-staff part "Piano". Those guesses are cleared, so the sheet
+ * doesn't print a wrong name at the start of the music.
+ */
 export function mergePages(pages: string[]): string {
-  if (pages.length === 1) return pages[0]
   const [first, ...rest] = pages.map(parse)
   const parts = childElements(first.documentElement, 'part')
+  for (const name of ['part-name', 'instrument-name']) {
+    for (const element of Array.from(first.getElementsByTagName(name))) element.textContent = ''
+  }
 
   for (const page of rest) {
     childElements(page.documentElement, 'part').forEach((part, index) => {
