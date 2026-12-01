@@ -1380,14 +1380,12 @@ a {
 }
 
 .scan-card-button {
-  display: block;
-  margin: 0.75rem auto 0; /* in the middle of the card */
+  margin: 0.5rem 0 0 2.95rem; /* in line with the text above, like "Fix the rhythm" */
 }
 
 .scan-card-link {
-  /* In the middle of the card; its padding keeps a big tap area, so pull it in at the bottom */
-  display: block;
-  margin: 0.1rem auto -0.6rem;
+  /* Its padding keeps a big tap area; the negative margin puts its text in line with the text above */
+  margin: -0.3rem 0 -0.5rem calc(2.95rem - 0.6rem);
 }
 
 .scan-start {
