@@ -310,6 +310,27 @@ export function voiceBeats(doc: Document, ref: NoteRef): { beats: number; expect
   return { beats: (total / divisions) * (beatType / 4), expected: beats }
 }
 
+/**
+ * How many beats a bar fills, against how many it should. With several voices (or
+ * parts), the first one that doesn't add up is the one counted, so the count shows
+ * what's wrong; when they all add up, it shows the full bar.
+ */
+export function barBeats(doc: Document, bar: number): { beats: number; expected: number } {
+  let result: { beats: number; expected: number } | null = null
+  for (const part of parts(doc)) {
+    const measure = measures(part)[bar - 1]
+    if (!measure) continue
+    const { divisions, beats, beatType } = timeAt(part, bar - 1)
+    for (const total of voiceTotals(measure).values()) {
+      if (total === 0) continue
+      const counted = { beats: (total / divisions) * (beatType / 4), expected: beats }
+      if (Math.abs(counted.beats - counted.expected) > 1e-9) return counted
+      result ??= counted
+    }
+  }
+  return result ?? { beats: 0, expected: 0 }
+}
+
 /** Multiplies every duration in a part, so shorter notes can be written in whole steps. */
 function scaleDivisions(part: Element, factor: number) {
   for (const tag of ['divisions', 'duration']) {

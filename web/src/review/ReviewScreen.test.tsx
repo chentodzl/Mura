@@ -104,7 +104,7 @@ describe('ReviewScreen', () => {
     const { user, onDone } = setup()
     await user.click(screen.getByRole('button', { name: 'Change to treble clef' }))
 
-    expect(heading('Bar 3 · the notes don’t add up')).toBeInTheDocument()
+    expect(heading('Bar 3 · notes don’t add up')).toBeInTheDocument()
     expect(json('marks')).toContainEqual([1, 'done'])
     const doc = await finish(user, onDone)
     expect(noteName(doc, { part: 0, bar: 1, index: 0 })).toBe('E4')
@@ -127,18 +127,25 @@ describe('ReviewScreen', () => {
     expect(noteName(doc, { part: 0, bar: 1, index: 0 })).toBe('G2')
   })
 
-  it('checks a bar with a rhythm problem for pitch only, set by Murora', async () => {
+  it('shows how far off a bar with a rhythm problem is, with no level to choose', async () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Next bar to check' }))
 
-    const chosen = levels().getByRole('button', { pressed: true })
-    expect(chosen).toHaveTextContent('Pitch only')
-    expect(chosen).toHaveTextContent('Set by Murora')
+    expect(heading('Bar 3 · notes don’t add up')).toBeInTheDocument()
+    expect(panel().getByText('3 of 4 beats · 1 short')).toBeInTheDocument()
+    expect(panel().getByText('Tap and fix the note whose length looks wrong. It may help to compare with the Original.')).toBeInTheDocument()
+    expect(panel().getByText('Until it adds up, Murora only listens for the pitch in this bar.')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Check this bar for:' })).not.toBeInTheDocument()
     expect(json('labels')).toEqual([[3, 'Pitch only']])
 
-    await user.click(screen.getByRole('button', { name: 'Pitch and tempo' }))
-    expect(levels().getByRole('button', { pressed: true })).toHaveTextContent(/^Pitch and tempo$/)
-    expect(json('labels')).toEqual([[3, 'Pitch and tempo']])
+    // Fixed: back on the bar, it adds up and is checked fully
+    await user.click(screen.getByRole('button', { name: 'tap the note in bar 3' }))
+    await user.click(panel().getByRole('button', { name: 'Whole note' }))
+    await user.click(panel().getByRole('button', { name: 'Done' }))
+    expect(heading('Bar 3 · notes don’t add up')).toBeInTheDocument()
+    expect(panel().getByText('✓ 4 of 4 beats')).toBeInTheDocument()
+    expect(panel().getByText('This bar adds up now, so Murora checks it fully.')).toBeInTheDocument()
+    expect(json('labels')).toEqual([])
   })
 
   it('fixes a rest count, moving later bars along', async () => {
@@ -201,7 +208,7 @@ describe('ReviewScreen', () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Next bar to check' }))
     await user.click(screen.getByRole('button', { name: 'Original' }))
-    expect(heading('Bar 3 · the notes don’t add up')).toBeInTheDocument()
+    expect(heading('Bar 3 · notes don’t add up')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Scanned' }))
     expect(json('selected')).toEqual([3])
   })
@@ -282,7 +289,9 @@ describe('ReviewScreen', () => {
   it('leaves a bar’s level alone when the player chose it', async () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Next bar to check' }))
-    await user.click(panel().getByRole('button', { name: 'Skip this bar' })) // bar 3
+    await user.click(screen.getByRole('button', { name: 'Next bar' })) // bar 3 checked as it is
+    await user.click(screen.getByRole('button', { name: 'tap bar 3' })) // its level can be chosen now
+    await user.click(levels().getByRole('button', { name: 'Skip this bar' }))
     await user.click(screen.getByRole('button', { name: 'tap the note in bar 3' }))
     await user.click(panel().getByRole('button', { name: 'Whole note' }))
     expect(json('labels')).toEqual([[3, 'Skip this bar']])
@@ -332,22 +341,22 @@ describe('ReviewScreen', () => {
 
     // A bar from the other group can still be tapped and checked
     await user.click(screen.getByRole('button', { name: 'tap bar 3' }))
-    expect(heading('Bar 3 · the notes don’t add up')).toBeInTheDocument()
+    expect(heading('Bar 3 · notes don’t add up')).toBeInTheDocument()
     expect(screen.getByText('Bar 3')).toBeInTheDocument()
   })
 
   it('steps through the rhythm bars only, when that group was chosen', async () => {
     const { user } = setup({ scope: 'rhythm' })
-    expect(heading('Bar 3 · the notes don’t add up')).toBeInTheDocument()
+    expect(heading('Bar 3 · notes don’t add up')).toBeInTheDocument()
     expect(screen.getByText('Bar 3 · 1 of 1 to check')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Done with this bar' }))
+    await user.click(screen.getByRole('button', { name: 'Next bar' }))
     expect(heading('All 1 item checked')).toBeInTheDocument()
   })
 
   it('says when everything has been checked', async () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Change to treble clef' }))
-    await user.click(screen.getByRole('button', { name: 'Done with this bar' }))
+    await user.click(screen.getByRole('button', { name: 'Next bar' }))
     await user.click(panel().getByRole('button', { name: 'Done' })) // the rest count, as it is
     expect(heading('All 3 items checked')).toBeInTheDocument()
     expect(screen.getByText('All checked')).toBeInTheDocument()
@@ -376,6 +385,6 @@ describe('ReviewScreen', () => {
     Object.defineProperty(image, 'naturalHeight', { value: 1300 })
     fireEvent.load(image)
     await user.click(screen.getByRole('button', { name: 'Bar 3' }))
-    expect(heading('Bar 3 · the notes don’t add up')).toBeInTheDocument()
+    expect(heading('Bar 3 · notes don’t add up')).toBeInTheDocument()
   })
 })

@@ -254,7 +254,7 @@ describe('ScanFlow: reading', () => {
     await user.click(await screen.findByRole('button', { name: 'Fix the rhythm' }))
 
     expect(screen.getByRole('heading', { name: 'Check your music' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Bar 1 · the notes don’t add up' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Bar 1 · notes don’t add up' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /back/i }))
     expect(screen.getByRole('heading', { name: 'Read 1 page' })).toBeInTheDocument()
@@ -464,12 +464,12 @@ describe('ScanFlow: after a refresh', () => {
     const { user, unmount } = setup([photo('p.jpg')], { scanPage })
     await user.click(await screen.findByRole('button', { name: 'Read the music' }))
     await user.click(await screen.findByRole('button', { name: 'Fix the rhythm' }))
-    await user.click(screen.getByRole('button', { name: 'Done with this bar' }))
+    await user.click(screen.getByRole('button', { name: 'Next bar' }))
     await waitFor(async () => expect((await loadScan())?.review?.done).toHaveLength(1))
 
     await refresh(unmount, 'review')
 
     expect(await screen.findByRole('heading', { name: 'Check your music' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Done with this bar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Next bar' })).not.toBeInTheDocument()
   })
 })

@@ -22,6 +22,7 @@ import {
   parseScore,
   serializeScore,
   setAccidental,
+  barBeats,
   setLength,
   setRestCount,
   voiceBeats,
@@ -311,18 +312,36 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
       </>
     )
   } else if (current?.kind === 'rhythm') {
+    // Fixing the rhythm: the outcome is set (fix it, or Murora listens for pitch only),
+    // so there are no level choices here, only how far off the bar is
+    const bar = current.bars[0]
+    const { beats, expected } = barBeats(doc, bar)
+    const off = beats - expected
+    const addsUp = Math.abs(off) < 1e-9
+    const level = levelOf(checks, bar)
+    const status =
+      level === 'skip'
+        ? 'Murora skips this bar.'
+        : addsUp && level === 'everything'
+          ? 'This bar adds up now, so Murora checks it fully.'
+          : level === 'pitch-only'
+            ? 'Until it adds up, Murora only listens for the pitch in this bar.'
+            : `Murora checks this bar for ${LEVEL_NAMES[level].toLowerCase()}.`
     panel = (
       <>
-        <h2 className="review-panel-title">{barsLabel(current.bars)} · the notes don’t add up</h2>
-        <p className="scan-note">
-          Murora probably misread a note’s length. Fix the rhythm in this bar, or Murora will only listen
-          for the pitch in it. To fix it, tap the wrong note and change its length (compare with the
-          Original if you like).
-        </p>
-        {levelChoices(current.bars[0])}
+        <div className="review-panel-head">
+          <h2 className="review-panel-title">{barsLabel(current.bars)} · notes don’t add up</h2>
+          <p className={`review-beats${addsUp ? ' is-right' : ' is-off'}`} aria-live="polite">
+            {addsUp ? '✓ ' : ''}
+            {beatsLabel(beats)} of {beatsLabel(expected)} beats
+            {!addsUp && ` · ${beatsLabel(Math.abs(off))} ${off < 0 ? 'short' : 'too long'}`}
+          </p>
+        </div>
+        <p className="scan-note">Tap and fix the note whose length looks wrong. It may help to compare with the Original.</p>
+        <p className={`review-level-note${addsUp && level === 'everything' ? ' is-right' : ''}`}>{status}</p>
         <div className="review-actions review-actions--end">
           <button type="button" className="button" onClick={() => check(current.id)}>
-            Done with this bar
+            Next bar
           </button>
         </div>
       </>

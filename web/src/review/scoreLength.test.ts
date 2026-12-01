@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { noteLength, parseScore, serializeScore, setLength, voiceBeats, type NoteRef } from './scoreEdit'
+import { barBeats, noteLength, parseScore, serializeScore, setLength, voiceBeats, type NoteRef } from './scoreEdit'
 
 // homr's style: divisions in the first bar, each note with type, voice, staff and beams
 const n = (step: string, duration: number, type: string, beams: string[] = [], extra = '') =>
@@ -42,6 +42,18 @@ describe('voiceBeats', () => {
       `<score-partwise><part-list/><part id="P1"><measure number="1"><attributes><divisions>2</divisions><time><beats>6</beats><beat-type>8</beat-type></time></attributes>${n('C', 3, 'quarter', [], '<dot/>')}${n('D', 2, 'quarter')}</measure></part></score-partwise>`,
     )
     expect(voiceBeats(doc, ref(0))).toEqual({ beats: 5, expected: 6 })
+  })
+})
+
+describe('barBeats', () => {
+  it('counts the voice that doesn’t add up, so the count shows what’s wrong', () => {
+    const voice2 = n('E', 3, 'quarter').replace('<voice>1</voice>', '<voice>2</voice>')
+    const doc = bar(1, 4, n('C', 4, 'whole') + '<backup><duration>4</duration></backup>' + voice2)
+    expect(barBeats(doc, 1)).toEqual({ beats: 3, expected: 4 })
+  })
+
+  it('shows the full bar when every voice adds up', () => {
+    expect(barBeats(bar(1, 4, n('C', 4, 'whole')), 1)).toEqual({ beats: 4, expected: 4 })
   })
 })
 
