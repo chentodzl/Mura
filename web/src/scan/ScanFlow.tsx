@@ -564,7 +564,7 @@ export function ScanFlow({
                   : 'Some bars were read in a different clef from the rest of the piece.',
               )}
             <button type="button" className="button scan-card-button" onClick={() => review('important')}>
-              {important === 1 ? 'Check this one' : `Check these ${important}`}
+              {important === 1 ? 'Check' : `Check these ${important}`}
             </button>
           </section>
         )}

@@ -260,6 +260,18 @@ describe('ScanFlow: reading', () => {
     expect(screen.getByRole('heading', { name: 'Read 1 page' })).toBeInTheDocument()
   })
 
+  it('offers to check a single long rest', async () => {
+    const rest = '<note><rest measure="yes"/><duration>4</duration></note>'
+    const page = (label: string) =>
+      `<score-partwise><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><measure-style><multiple-rest>2</multiple-rest></measure-style></attributes>${rest}<!-- ${label} --></measure><measure number="2">${rest}</measure></part></score-partwise>`
+    const { user } = setup([photo('p.jpg')], { scanPage: fakeScanner(page) })
+    await user.click(await screen.findByRole('button', { name: 'Read the music' }))
+
+    const first = within(await screen.findByRole('region', { name: 'Check first' }))
+    await user.click(first.getByRole('button', { name: 'Check' }))
+    expect(screen.getByRole('heading', { name: 'Bar 1 · a rest for 2 bars' })).toBeInTheDocument()
+  })
+
   it('practising without fixing the rhythm checks those bars for pitch only', async () => {
     const scanPage = fakeScanner((label) => pageXml(label, 5)) // bar 1 too long
     const { user, onDone } = setup([photo('p.jpg')], { scanPage })
