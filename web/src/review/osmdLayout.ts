@@ -1,7 +1,7 @@
 // Reads where OSMD drew each bar and note, so the review screen can highlight bars
 // and let a tap on a note edit it. Uses OSMD's own drawing groups (getSVGGElement).
 
-import { pairNotes, scoreNotes, type DrawnNote } from './noteMatch'
+import { REST_PITCH, pairNotes, scoreNotes, type DrawnNote } from './noteMatch'
 import type { NoteRef } from './scoreEdit'
 
 export type Box = { left: number; top: number; width: number; height: number }
@@ -76,12 +76,12 @@ export function readLayout(osmd: OsmdLike, doc: Document, origin: Element): Shee
       for (const entry of measure.staffEntries) {
         for (const voice of entry.graphicalVoiceEntries) {
           for (const note of voice.notes) {
-            if (note.sourceNote.isRest()) continue
+            const rest = note.sourceNote.isRest()
             drawn.push({
               item: note,
               staff,
               onset: note.sourceNote.ParentVoiceEntry.Timestamp.RealValue,
-              pitch: note.sourceNote.halfTone,
+              pitch: rest ? REST_PITCH : note.sourceNote.halfTone,
             })
           }
         }

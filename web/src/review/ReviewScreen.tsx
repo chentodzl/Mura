@@ -5,16 +5,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { checkScore } from '../scan/scoreXml'
 import { LEVEL_NAMES, LEVELS, PIECE_LEVELS, levelOf, shiftBars, type Level } from './barChecks'
-import { NoteLengthIcon } from './NoteLengthIcon'
+import { NoteLengthIcon, RestLengthIcon } from './NoteLengthIcon'
 import { OriginalPages } from './OriginalPages'
 import { noteKey } from './osmdLayout'
 import { pageBoxes } from './pageBoxes'
-import { LENGTH_NAMES, barsLabel, beatsLabel, clefName, inScope, shiftItems, type ReviewItem } from './reviewItems'
+import { LENGTH_NAMES, REST_NAMES, barsLabel, beatsLabel, clefName, inScope, shiftItems, type ReviewItem } from './reviewItems'
 import { finishReview, type ReviewState } from './reviewState'
 import { ReviewSheet, type BarMark } from './ReviewSheet'
 import type { Anchor, TopBarReader } from './viewAnchor'
 import {
   changeClef,
+  isRest,
   LENGTHS,
   moveNote,
   noteLength,
@@ -201,28 +202,33 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
         {sign}
       </button>
     )
+    // A rest has only a length; its whole rest fills the bar, so it can't be dotted
+    const rest = isRest(doc, note)
     const { length, dotted } = noteLength(doc, note)
     const { beats, expected } = voiceBeats(doc, note)
     const off = beats - expected
     const addsUp = Math.abs(off) < 1e-9
+    const Icon = rest ? RestLengthIcon : NoteLengthIcon
+    const names = rest ? REST_NAMES : LENGTH_NAMES
+    const canDot = length !== null && !(rest && length === 'whole')
     const lengthButton = (option: Length) => (
       <button
         type="button"
         key={option}
         className={`review-icon review-length${length === option ? ' is-chosen' : ''}`}
-        aria-label={LENGTH_NAMES[option]}
+        aria-label={names[option]}
         aria-pressed={length === option}
-        title={LENGTH_NAMES[option]}
+        title={names[option]}
         onClick={() => changeLength(note, option, dotted)}
       >
-        <NoteLengthIcon length={option} />
+        <Icon length={option} />
       </button>
     )
     panel = (
       <>
         <div className="review-panel-head">
           <h2 className="review-panel-title">
-            Note in bar {note.bar}: {noteName(doc, note)}
+            {rest ? `Rest in bar ${note.bar}` : `Note in bar ${note.bar}: ${noteName(doc, note)}`}
           </h2>
           <p className={`review-beats${addsUp ? ' is-right' : ' is-off'}`} aria-live="polite">
             {addsUp ? '✓ ' : ''}
@@ -230,16 +236,22 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
             {!addsUp && ` · ${beatsLabel(Math.abs(off))} ${off < 0 ? 'short' : 'too long'}`}
           </p>
         </div>
-        <p className="scan-note">Move it up or down a step, add a sharp or flat, or change how long it is.</p>
-        <div className="review-actions" role="group" aria-label="Pitch">
-          <span className="review-row-label">Pitch</span>
-          <button type="button" className="review-icon" aria-label="Up a step" onClick={() => edit((d) => moveNote(d, note, 1))}>▲</button>
-          <button type="button" className="review-icon" aria-label="Down a step" onClick={() => edit((d) => moveNote(d, note, -1))}>▼</button>
-          <span className="review-gap" />
-          {accidental('sharp', '♯', 'Sharp')}
-          {accidental('flat', '♭', 'Flat')}
-          {accidental('natural', '♮', 'Natural')}
-        </div>
+        <p className="scan-note">
+          {rest
+            ? 'Change how long the rest is. A whole rest fills the bar, whatever the time signature.'
+            : 'Move it up or down a step, add a sharp or flat, or change how long it is.'}
+        </p>
+        {!rest && (
+          <div className="review-actions" role="group" aria-label="Pitch">
+            <span className="review-row-label">Pitch</span>
+            <button type="button" className="review-icon" aria-label="Up a step" onClick={() => edit((d) => moveNote(d, note, 1))}>▲</button>
+            <button type="button" className="review-icon" aria-label="Down a step" onClick={() => edit((d) => moveNote(d, note, -1))}>▼</button>
+            <span className="review-gap" />
+            {accidental('sharp', '♯', 'Sharp')}
+            {accidental('flat', '♭', 'Flat')}
+            {accidental('natural', '♮', 'Natural')}
+          </div>
+        )}
         <div className="review-actions review-lengths" role="group" aria-label="Length">
           <span className="review-row-label">Length</span>
           {LENGTHS.map(lengthButton)}
@@ -250,9 +262,9 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
             aria-label="Dotted"
             aria-pressed={dotted}
             title="Dotted"
-            onClick={() => length && changeLength(note, length, !dotted)}
+            onClick={() => length && canDot && changeLength(note, length, !dotted)}
           >
-            <NoteLengthIcon length="quarter" dotted />
+            <Icon length="quarter" dotted />
           </button>
         </div>
         {state.murorasChoice.includes(note.bar) && (
@@ -298,7 +310,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     panel = (
       <>
         <h2 className="review-panel-title">Bar {selection.bar}</h2>
-        <p className="scan-note">Tap a note to change it.</p>
+        <p className="scan-note">Tap a note or rest to change it.</p>
         {levelChoices(selection.bar)}
         <div className="review-actions review-actions--end">
           <button
@@ -337,7 +349,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
             {!addsUp && ` · ${beatsLabel(Math.abs(off))} ${off < 0 ? 'short' : 'too long'}`}
           </p>
         </div>
-        <p className="scan-note">Tap and fix the note whose length looks wrong. It may help to compare with the Original.</p>
+        <p className="scan-note">Tap and fix the note or rest whose length looks wrong. It may help to compare with the Original.</p>
         <p className={`review-level-note${addsUp && level === 'everything' ? ' is-right' : ''}`}>{status}</p>
         <div className="review-actions review-actions--end">
           <button type="button" className="button" onClick={() => check(current.id)}>
@@ -460,7 +472,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
               setRestDraft(null)
             }}
           />
-          <p className="review-hint">Tap a note to change it, or tap any bar to choose how strictly it’s checked.</p>
+          <p className="review-hint">Tap a note or rest to change it, or tap any bar to choose how strictly it’s checked.</p>
         </div>
         {view === 'original' && (
           <>

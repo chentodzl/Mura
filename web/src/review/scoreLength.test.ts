@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barBeats, noteLength, parseScore, serializeScore, setLength, voiceBeats, type NoteRef } from './scoreEdit'
+import { barBeats, isRest, noteLength, parseScore, serializeScore, setLength, voiceBeats, type NoteRef } from './scoreEdit'
 
 // homr's style: divisions in the first bar, each note with type, voice, staff and beams
 const n = (step: string, duration: number, type: string, beams: string[] = [], extra = '') =>
@@ -136,5 +136,43 @@ describe('setLength', () => {
     setLength(doc, ref(0), '16th', false)
     expect(doc.getElementsByTagName('backup')[0].textContent).toBe('6')
     expect(serializeScore(doc)).toContain('<duration>2</duration>')
+  })
+})
+
+describe('setLength on rests', () => {
+  // The bar in the test sheet: 2/4, a rest read as a dotted quarter, but it's a whole-bar rest
+  const restBar = () =>
+    bar(2, 2, '<note><rest/><duration>3</duration><voice>1</voice><type>quarter</type><dot/><staff>1</staff></note>')
+  const restOf = (doc: Document) => doc.getElementsByTagName('rest')[0]
+
+  it('makes a whole rest a rest for the whole bar, in any time signature', () => {
+    const doc = restBar()
+    expect(isRest(doc, ref(0))).toBe(true)
+    expect(voiceBeats(doc, ref(0))).toEqual({ beats: 1.5, expected: 2 })
+
+    setLength(doc, ref(0), 'whole', true) // a whole-bar rest can't be dotted
+    expect(restOf(doc).getAttribute('measure')).toBe('yes')
+    expect(doc.getElementsByTagName('duration')[0].textContent).toBe('4') // 2 beats of 2 steps
+    expect(doc.getElementsByTagName('type')).toHaveLength(0)
+    expect(doc.getElementsByTagName('dot')).toHaveLength(0)
+    expect(voiceBeats(doc, ref(0))).toEqual({ beats: 2, expected: 2 })
+    expect(noteLength(doc, ref(0))).toEqual({ length: 'whole', dotted: false })
+  })
+
+  it('turns a whole-bar rest back into a rest of one length', () => {
+    const doc = restBar()
+    setLength(doc, ref(0), 'whole', false)
+    setLength(doc, ref(0), 'quarter', false)
+    expect(restOf(doc).hasAttribute('measure')).toBe(false)
+    expect(doc.getElementsByTagName('type')[0].textContent).toBe('quarter')
+    expect(noteLength(doc, ref(0))).toEqual({ length: 'quarter', dotted: false })
+  })
+
+  it('changes a rest’s length and dot like a note’s', () => {
+    const doc = restBar()
+    setLength(doc, ref(0), 'eighth', false)
+    expect(doc.getElementsByTagName('duration')[0].textContent).toBe('1')
+    expect(doc.getElementsByTagName('dot')).toHaveLength(0)
+    expect(noteLength(doc, ref(0))).toEqual({ length: 'eighth', dotted: false })
   })
 })

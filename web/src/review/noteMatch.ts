@@ -1,6 +1,7 @@
 // Matching the notes OSMD draws to the notes in the MusicXML, so a tap on a drawn
 // note edits the right <note>. OSMD doesn't say which <note> each drawing came from,
 // so notes are matched by bar, staff, when they start, and pitch (low to high).
+// Rests count as lower than any note, so a rest and a note starting together pair up.
 
 import { children, measures, noteStaff, parts, type NoteRef } from './scoreEdit'
 
@@ -9,13 +10,26 @@ const STEP_SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A
 export type ScoreNote = { ref: NoteRef; staff: string; onset: number; pitch: number }
 export type DrawnNote<T> = { item: T; staff: string; onset: number; pitch: number }
 
+/** The "pitch" given to rests, below every real note */
+export const REST_PITCH = -1000
+
 function text(parent: Element, name: string) {
   return children(parent, name)[0]?.textContent?.trim() ?? null
 }
 
+/** Whether a bar is one of a multi-bar rest's bars (drawn as one block, checked as one) */
+function inMultiRest(all: Element[], bar: number): boolean {
+  for (let index = bar - 1; index >= 0; index -= 1) {
+    const count = Number(all[index].getElementsByTagName('multiple-rest')[0]?.textContent)
+    if (count > 0) return bar - 1 < index + count
+  }
+  return false
+}
+
 /**
- * Every pitched note of a bar, with when it starts (in whole notes from the start of
- * the bar, like OSMD's timestamps) and its pitch as a semitone number.
+ * Every note and rest of a bar, with when it starts (in whole notes from the start of
+ * the bar, like OSMD's timestamps) and its pitch as a semitone number. Rests in a
+ * multi-bar rest are left out: the whole rest is checked as one item.
  */
 export function scoreNotes(doc: Document, partIndex: number, bar: number): ScoreNote[] {
   const part = parts(doc)[partIndex]
@@ -31,6 +45,7 @@ export function scoreNotes(doc: Document, partIndex: number, bar: number): Score
   const measure = all[bar - 1]
   if (!measure) return []
 
+  const multiRest = inMultiRest(all, bar)
   const found: ScoreNote[] = []
   let time = 0
   let lastStart = 0
@@ -47,15 +62,17 @@ export function scoreNotes(doc: Document, partIndex: number, bar: number): Score
     if (!isChord) lastStart = time
     if (!isChord && !isGrace) time += duration
     const pitch = children(element, 'pitch')[0]
-    if (!pitch || isGrace) continue
+    const rest = children(element, 'rest')[0]
+    if (isGrace || (!pitch && !rest) || (rest && multiRest)) continue
     found.push({
       ref: { part: partIndex, bar, index },
       staff: noteStaff(element),
       onset: start / (divisions * 4),
-      pitch:
-        (Number(text(pitch, 'octave') ?? 4) + 1) * 12 +
-        (STEP_SEMITONES[text(pitch, 'step') ?? 'C'] ?? 0) +
-        Number(text(pitch, 'alter') ?? 0),
+      pitch: pitch
+        ? (Number(text(pitch, 'octave') ?? 4) + 1) * 12 +
+          (STEP_SEMITONES[text(pitch, 'step') ?? 'C'] ?? 0) +
+          Number(text(pitch, 'alter') ?? 0)
+        : REST_PITCH,
     })
   }
   return found

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pairNotes, scoreNotes } from './noteMatch'
+import { REST_PITCH, pairNotes, scoreNotes } from './noteMatch'
 import { parseScore } from './scoreEdit'
 
 const n = (step: string, octave: number, duration: number, extra = '') =>
@@ -32,9 +32,24 @@ describe('scoreNotes', () => {
     ])
   })
 
-  it('skips rests and grace notes, but counts them in the note numbers', () => {
+  it('includes rests, lower than any note, and skips grace notes (still counted in the numbers)', () => {
     const notes = scoreNotes(doc, 0, 3)
-    expect(notes.map((note) => [note.ref.index, note.onset])).toEqual([[2, 0.25]])
+    expect(notes.map((note) => [note.ref.index, note.onset, note.pitch])).toEqual([
+      [0, 0, REST_PITCH],
+      [2, 0.25, 79],
+    ])
+  })
+
+  it('leaves out the rests of a multi-bar rest, which is checked as one', () => {
+    const rest = '<note><rest measure="yes"/><duration>4</duration></note>'
+    const rests = parseScore(`<score-partwise><part-list/><part id="P1">
+      <measure number="1"><attributes><divisions>1</divisions><measure-style><multiple-rest>2</multiple-rest></measure-style></attributes>${rest}</measure>
+      <measure number="2">${rest}</measure>
+      <measure number="3">${rest}</measure>
+    </part></score-partwise>`)
+    expect(scoreNotes(rests, 0, 1)).toEqual([])
+    expect(scoreNotes(rests, 0, 2)).toEqual([])
+    expect(scoreNotes(rests, 0, 3)).toHaveLength(1) // a plain bar of rest after it
   })
 
   it('works out pitch as semitones', () => {
@@ -43,6 +58,20 @@ describe('scoreNotes', () => {
 })
 
 describe('pairNotes', () => {
+  it('pairs a rest and a note that start together on one staff (two voices)', () => {
+    const score = [
+      { ref: { part: 0, bar: 1, index: 0 }, staff: '1', onset: 0, pitch: 72 },
+      { ref: { part: 0, bar: 1, index: 1 }, staff: '1', onset: 0, pitch: REST_PITCH },
+    ]
+    const drawn = [
+      { item: 'note', staff: '1', onset: 0, pitch: 60 },
+      { item: 'rest', staff: '1', onset: 0, pitch: REST_PITCH },
+    ]
+    const pairs = pairNotes(score, drawn)
+    expect(pairs.get('note')?.index).toBe(0)
+    expect(pairs.get('rest')?.index).toBe(1)
+  })
+
   it('pairs chord notes low to high, whatever octave numbering the drawing uses', () => {
     const drawn = [
       { item: 'top', staff: '1', onset: 0, pitch: 31 },

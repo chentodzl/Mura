@@ -36,6 +36,9 @@ vi.mock('./ReviewSheet', () => ({
         <button type="button" onClick={() => props.onNoteTap({ part: 0, bar: 3, index: 0 })}>
           tap the note in bar 3
         </button>
+        <button type="button" onClick={() => props.onNoteTap({ part: 0, bar: 8, index: 0 })}>
+          tap the rest in bar 8
+        </button>
         <output data-testid="marks">{JSON.stringify([...props.marks])}</output>
         <output data-testid="labels">{JSON.stringify([...props.labels])}</output>
         <output data-testid="selected">{JSON.stringify(props.selectedBars)}</output>
@@ -59,6 +62,7 @@ const XML = `<score-partwise><part-list/><part id="P1">
   <measure number="5">${rest()}</measure>
   <measure number="6">${note('D', 5, 4)}</measure>
   <measure number="7">${note('E', 5, 4)}</measure>
+  <measure number="8"><note><rest/><duration>3</duration><voice>1</voice><type>quarter</type><dot/></note></measure>
 </part></score-partwise>`
 
 function setup(extra: Partial<ReviewState> = {}) {
@@ -133,7 +137,7 @@ describe('ReviewScreen', () => {
 
     expect(heading('Bar 3 · notes don’t add up')).toBeInTheDocument()
     expect(panel().getByText('3 of 4 beats · 1 short')).toBeInTheDocument()
-    expect(panel().getByText('Tap and fix the note whose length looks wrong. It may help to compare with the Original.')).toBeInTheDocument()
+    expect(panel().getByText('Tap and fix the note or rest whose length looks wrong. It may help to compare with the Original.')).toBeInTheDocument()
     expect(panel().getByText('Until it adds up, Murora only listens for the pitch in this bar.')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Check this bar for:' })).not.toBeInTheDocument()
     expect(json('labels')).toEqual([[3, 'Pitch only']])
@@ -159,7 +163,7 @@ describe('ReviewScreen', () => {
     await user.click(panel().getByRole('button', { name: 'Done' }))
 
     const doc = await finish(user, onDone)
-    expect(doc.getElementsByTagName('measure')).toHaveLength(9)
+    expect(doc.getElementsByTagName('measure')).toHaveLength(10) // 8 bars, and 2 more of rest
     expect(doc.getElementsByTagName('multiple-rest')[0].textContent).toBe('4')
     expect(noteName(doc, { part: 0, bar: 8, index: 0 })).toBe('D5') // was bar 6
   })
@@ -284,6 +288,27 @@ describe('ReviewScreen', () => {
     const fixed = doc.getElementsByTagName('measure')[2].getElementsByTagName('note')[0]
     expect(fixed.getElementsByTagName('type')[0].textContent).toBe('whole')
     expect(readBarChecks(doc).bars.has(3)).toBe(false)
+  })
+
+  it('fixes a rest’s length: a whole rest fills the bar', async () => {
+    const { user, onDone } = setup()
+    // The last bar's rest was read as a dotted quarter, but it rests for the whole bar
+    await user.click(screen.getByRole('button', { name: 'tap the rest in bar 8' }))
+    expect(heading('Rest in bar 8')).toBeInTheDocument()
+    expect(panel().queryByRole('group', { name: 'Pitch' })).not.toBeInTheDocument()
+    expect(panel().getByText('3 of 4 beats · 1 short')).toBeInTheDocument()
+    expect(panel().getByRole('button', { name: 'Quarter rest' })).toHaveAttribute('aria-pressed', 'true')
+    expect(panel().getByRole('button', { name: 'Dotted' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(panel().getByRole('button', { name: 'Whole rest (the whole bar)' }))
+    expect(panel().getByText('✓ 4 of 4 beats')).toBeInTheDocument()
+    expect(panel().getByRole('button', { name: 'Dotted' })).toHaveAttribute('aria-pressed', 'false')
+    await user.click(panel().getByRole('button', { name: 'Dotted' })) // a whole-bar rest can't be dotted
+    expect(panel().getByText('✓ 4 of 4 beats')).toBeInTheDocument()
+
+    await user.click(panel().getByRole('button', { name: 'Done' }))
+    const doc = await finish(user, onDone)
+    expect(doc.getElementsByTagName('measure')[7].getElementsByTagName('rest')[0].getAttribute('measure')).toBe('yes')
   })
 
   it('leaves a bar’s level alone when the player chose it', async () => {

@@ -79,6 +79,15 @@ export const LENGTH_NAMES: Record<Length, string> = {
   whole: 'Whole note',
 }
 
+export const REST_NAMES: Record<Length, string> = {
+  '32nd': 'Thirty-second rest',
+  '16th': 'Sixteenth rest',
+  eighth: 'Eighth rest',
+  quarter: 'Quarter rest',
+  half: 'Half rest',
+  whole: 'Whole rest (the whole bar)',
+}
+
 const FRACTIONS: Record<string, string> = { '1/2': '½', '1/4': '¼', '3/4': '¾', '1/8': '⅛', '3/8': '⅜', '5/8': '⅝', '7/8': '⅞' }
 
 /** Beats as a musician says them: 2, 1⅞, ¾, 2 3/16 */

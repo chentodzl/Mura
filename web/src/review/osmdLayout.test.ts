@@ -66,7 +66,7 @@ describe('readLayout', () => {
   it('finds each note and marks its drawing with the note it belongs to', () => {
     const { notes } = readLayout(osmd, doc, origin)
     // Bar 1: the C is note 0, the rest is note 1, the E is note 2
-    expect([...notes.keys()]).toEqual(['0:1:0', '0:1:2', '0:2:0'])
+    expect([...notes.keys()]).toEqual(['0:1:0', '0:1:1', '0:1:2', '0:2:0'])
     expect(notes.get('0:1:2')).toEqual({ left: 90, top: 35, width: 10, height: 8 })
     expect(e5.getAttribute('data-note')).toBe('0:1:2')
     expect(g5.getAttribute('data-note')).toBe('0:2:0')

@@ -287,9 +287,21 @@ export function timeAt(part: Element, barIndex: number) {
   return { divisions, beats, beatType }
 }
 
-/** How long a note is drawn: its length (if one Murora offers) and whether it's dotted. */
+/** Whether the tapped <note> is a rest. */
+export function isRest(doc: Document, ref: NoteRef): boolean {
+  const note = findNote(doc, ref)
+  return note ? children(note, 'rest').length > 0 : false
+}
+
+const isBarRest = (note: Element) => children(note, 'rest')[0]?.getAttribute('measure') === 'yes'
+
+/**
+ * How long a note or rest is drawn: its length (if one Murora offers) and whether
+ * it's dotted. A rest for the whole bar counts as a whole rest, whatever the time.
+ */
 export function noteLength(doc: Document, ref: NoteRef): { length: Length | null; dotted: boolean } {
   const note = findNote(doc, ref)
+  if (note && isBarRest(note)) return { length: 'whole', dotted: false }
   const type = note ? childText(note, 'type') : null
   return {
     length: LENGTHS.find((length) => length === type) ?? null,
@@ -344,11 +356,17 @@ function scaleDivisions(part: Element, factor: number) {
  * Changes a note's length (and the other notes of its chord), as when homr read a 16th
  * as a 32nd. Triplets stay triplets. The bar's later voices keep their place, and the
  * note's beam group is beamed again for the new length.
+ *
+ * Rests change the same way, except that a whole rest means "rest for the whole bar",
+ * as in printed music: it fills the bar in any time signature and can't be dotted.
  */
 export function setLength(doc: Document, ref: NoteRef, length: Length, dotted: boolean) {
   const part = parts(doc)[ref.part]
   let head = findNote(doc, ref)
-  if (!part || !head || isGrace(head) || !children(head, 'pitch')[0]) return
+  if (!part || !head || isGrace(head)) return
+  const rest = children(head, 'rest')[0]
+  if (!rest && !children(head, 'pitch')[0]) return
+  const barRest = Boolean(rest) && length === 'whole'
   // A chord's first note carries its time; the others follow it
   while (isChordNote(head) && head.previousElementSibling?.tagName === 'note') head = head.previousElementSibling
   const chord = [head]
@@ -359,8 +377,9 @@ export function setLength(doc: Document, ref: NoteRef, length: Length, dotted: b
   // The new duration, in the bar's divisions
   const tuplet = children(head, 'time-modification')[0]
   const ratio = tuplet ? Number(childText(tuplet, 'normal-notes')) / Number(childText(tuplet, 'actual-notes')) || 1 : 1
-  const quarters = QUARTERS[length] * (dotted ? 1.5 : 1) * ratio
-  let { divisions } = timeAt(part, ref.bar - 1)
+  const time = timeAt(part, ref.bar - 1)
+  const quarters = barRest ? (time.beats * 4) / time.beatType : QUARTERS[length] * (dotted ? 1.5 : 1) * ratio
+  let { divisions } = time
   const steps = quarters * divisions
   if (Math.abs(steps - Math.round(steps)) > 1e-9) {
     const factor = [2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 96].find((f) => Math.abs(steps * f - Math.round(steps * f)) < 1e-9)
@@ -374,6 +393,15 @@ export function setLength(doc: Document, ref: NoteRef, length: Length, dotted: b
   for (const note of chord) {
     setChildText(note, 'duration', String(duration))
     children(note, 'dot').forEach((dot) => dot.remove())
+    if (rest) {
+      // A rest for the whole bar is written without a length, like notation apps do
+      if (barRest) {
+        rest.setAttribute('measure', 'yes')
+        children(note, 'type').forEach((type) => type.remove())
+        continue
+      }
+      rest.removeAttribute('measure')
+    }
     let type = children(note, 'type')[0]
     if (!type) {
       type = doc.createElement('type')
