@@ -397,6 +397,45 @@ describe('ReviewScreen', () => {
     expect(state.xml).toContain('<sign>G</sign>')
   })
 
+  it('shows a bar Murora fixed itself, and lets the player undo the fix', async () => {
+    // 2/4 at 8 steps a quarter: bar 2's eight "32nds" fill only 1 beat
+    const n = (type: string, duration: number) =>
+      `<note><pitch><step>C</step><octave>5</octave></pitch><duration>${duration}</duration><voice>1</voice><type>${type}</type></note>`
+    const eighths = n('eighth', 4).repeat(4)
+    const fixable = `<score-partwise><part-list/><part id="P1"><measure number="1"><attributes><divisions>8</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>${eighths}</measure><measure number="2">${n('32nd', 1).repeat(8)}</measure><measure number="3">${eighths}</measure></part></score-partwise>`
+    const user = userEvent.setup()
+    render(
+      <ReviewScreen
+        initial={{ ...startReview(fixable), scope: 'fixed' }}
+        pages={[{ url: 'blob:page-1' }]}
+        name="Jayden Hard"
+        onBack={vi.fn()}
+        onDone={vi.fn()}
+      />,
+    )
+
+    expect(heading('Bar 2 · fixed by Murora')).toBeInTheDocument()
+    expect(panel().getByText('✓ 2 of 2 beats')).toBeInTheDocument()
+    expect(panel().getByText('Murora changed these 32nds to 16ths so the bar adds up.')).toBeInTheDocument()
+    expect(json('marks')).toEqual([[2, 'fixed']])
+    expect(json('labels')).toEqual([])
+
+    await user.click(panel().getByRole('button', { name: 'Undo' }))
+    expect(panel().getByText('1 of 2 beats · 1 short')).toBeInTheDocument()
+    expect(
+      panel().getByText('Back to how Murora first read it. Until it adds up, Murora only listens for the pitch in this bar.'),
+    ).toBeInTheDocument()
+    expect(json('marks')).toEqual([[2, 'unsure']])
+    expect(json('labels')).toEqual([[2, 'Pitch only']])
+
+    await user.click(panel().getByRole('button', { name: 'Use Murora’s fix' }))
+    expect(panel().getByText('✓ 2 of 2 beats')).toBeInTheDocument()
+    expect(json('labels')).toEqual([])
+
+    await user.click(panel().getByRole('button', { name: 'Next bar' }))
+    expect(heading('All 1 item checked')).toBeInTheDocument()
+  })
+
   it('shows the original page with the unsure bars marked', async () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Original' }))

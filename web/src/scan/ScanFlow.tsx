@@ -129,7 +129,9 @@ export function ScanFlow({
   const finish = useCallback(
     (ordered: Page[]) => {
       const xml = mergePages(ordered.map((page) => results.current.get(page.id)!))
-      setResult({ check: checkScore(xml), review: startReview(xml) })
+      // What Murora is unsure about counts after its own fixes (16ths read as 32nds)
+      const review = startReview(xml)
+      setResult({ check: checkScore(review.xml), review })
       setStep('ready')
     },
     [],
@@ -182,7 +184,8 @@ export function ScanFlow({
           setPages(restored)
           if (saved.step === 'ready' || saved.step === 'review') {
             const xml = mergePages(restored.map((page) => results.current.get(page.id)!))
-            setResult({ check: checkScore(xml), review: saved.review ?? startReview(xml) })
+            const fresh = startReview(xml) // the same as when first read, for the same count
+            setResult({ check: checkScore(fresh.xml), review: saved.review ?? fresh })
             setStep(saved.step)
           } else if (saved.step === 'reading') {
             void readRef.current(restored)
@@ -522,9 +525,18 @@ export function ScanFlow({
     const clefs = left.filter((item): item is Extract<ReviewItem, { kind: 'clef' }> => item.kind === 'clef')
     const rhythm = left.filter((item) => item.kind === 'rhythm')
     const important = rests.length + clefs.length
-    const group = (count: number, title: string, text: string) => (
+    // Shown until each fix has been looked at; the title keeps the full count
+    const fixedLeft = left.some((item) => item.kind === 'fixed')
+    const fixed = result.review.items.filter((item) => item.kind === 'fixed')
+    const group = (count: number, title: string, text: string, good = false) => (
       <div className="scan-group">
-        <span className="scan-group-count">{count}</span>
+        {good ? (
+          <span className="scan-group-count is-fixed" aria-hidden="true">
+            ✓
+          </span>
+        ) : (
+          <span className="scan-group-count">{count}</span>
+        )}
         <div>
           <h3 className="scan-group-title">{title}</h3>
           <p className="scan-group-text">{text}</p>
@@ -579,6 +591,21 @@ export function ScanFlow({
             )}
             <button type="button" className="button-link scan-card-link" onClick={() => review('rhythm')}>
               Fix the rhythm
+            </button>
+          </section>
+        )}
+        {fixedLeft && (
+          <section className="scan-card" aria-label="Fixed by Murora">
+            {group(
+              fixed.length,
+              `Murora fixed ${plural(fixed.length, 'bar')} itself`,
+              fixed.length === 1
+                ? '16ths were read as 32nds, so the bar didn’t add up. Murora changed them back to 16ths.'
+                : '16ths were read as 32nds, so the bars didn’t add up. Murora changed them back to 16ths.',
+              true,
+            )}
+            <button type="button" className="button-link scan-card-link" onClick={() => review('fixed')}>
+              Review the fixes
             </button>
           </section>
         )}

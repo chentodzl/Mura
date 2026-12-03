@@ -260,6 +260,28 @@ describe('ScanFlow: reading', () => {
     expect(screen.getByRole('heading', { name: 'Read 1 page' })).toBeInTheDocument()
   })
 
+  it('tells the player which bars Murora fixed itself, and lets them review the fixes', async () => {
+    // 2/4 at 8 steps a quarter: bar 2's eight "32nds" fill only 1 beat; as 16ths they fill 2
+    const n = (type: string, duration: number) =>
+      `<note><pitch><step>C</step><octave>5</octave></pitch><duration>${duration}</duration><voice>1</voice><type>${type}</type></note>`
+    const page = (label: string) =>
+      `<score-partwise><part id="P1"><measure number="1"><attributes><divisions>8</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>${n('eighth', 4).repeat(4)}<!-- ${label} --></measure><measure number="2">${n('32nd', 1).repeat(8)}</measure><measure number="3">${n('eighth', 4).repeat(4)}</measure></part></score-partwise>`
+    const { user } = setup([photo('p.jpg')], { scanPage: fakeScanner(page) })
+    await user.click(await screen.findByRole('button', { name: 'Read the music' }))
+
+    // Nothing left to be unsure about
+    expect(await screen.findByText(/Murora is sure about every bar\./)).toBeInTheDocument()
+    const card = within(screen.getByRole('region', { name: 'Fixed by Murora' }))
+    expect(card.getByRole('heading', { name: 'Murora fixed 1 bar itself' })).toBeInTheDocument()
+    expect(card.getByText('16ths were read as 32nds, so the bar didn’t add up. Murora changed them back to 16ths.')).toBeInTheDocument()
+
+    await user.click(card.getByRole('button', { name: 'Review the fixes' }))
+    expect(screen.getByRole('heading', { name: 'Bar 2 · fixed by Murora' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next bar' }))
+    await user.click(screen.getByRole('button', { name: /back/i }))
+    expect(screen.queryByRole('region', { name: 'Fixed by Murora' })).not.toBeInTheDocument() // all looked at
+  })
+
   it('offers to check a single long rest', async () => {
     const rest = '<note><rest measure="yes"/><duration>4</duration></note>'
     const page = (label: string) =>

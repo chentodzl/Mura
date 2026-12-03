@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { checkScore } from '../scan/scoreXml'
 import { LEVEL_NAMES, LEVELS, PIECE_LEVELS, levelOf, shiftBars, type Level } from './barChecks'
 import { NoteLengthIcon, RestLengthIcon } from './NoteLengthIcon'
+import { setFixUndone, type AutoFix } from './autoFix'
 import { OriginalPages } from './OriginalPages'
 import { noteKey } from './osmdLayout'
 import { pageBoxes } from './pageBoxes'
@@ -79,13 +80,15 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
   // Highlights: bars still to check, and a tick on checked ones
   const marks = useMemo(() => {
     const result = new Map<number, BarMark>()
+    const undone = new Set((state.autoFixed ?? []).filter((fix) => fix.undone).map((fix) => fix.bar))
     for (const item of items) {
       const isDone = done.includes(item.id)
-      if (isDone) result.set(item.bars[0], 'done')
+      if (item.kind === 'fixed' && !undone.has(item.bars[0])) result.set(item.bars[0], 'fixed')
+      else if (isDone) result.set(item.bars[0], 'done')
       else for (const bar of item.bars) result.set(bar, 'unsure')
     }
     return result
-  }, [items, done])
+  }, [items, done, state.autoFixed])
 
   // Labels above bars checked differently from the rest of the piece
   const labels = useMemo(() => {
@@ -171,7 +174,52 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
       items: updated,
       checks: { ...checks, bars: shiftBars(checks.bars, item.bars[0], change) },
       murorasChoice: state.murorasChoice.map((bar) => (bar > item.bars[0] ? bar + change : bar)),
+      autoFixed: state.autoFixed?.map((fix) => (fix.bar > item.bars[0] ? { ...fix, bar: fix.bar + change } : fix)),
     })
+  }
+
+  // Undo puts the bar back to how it was first read, checked for pitch only like any
+  // bar that doesn't add up; "Use Murora's fix" makes the fix again
+  function setUndone(fix: AutoFix, undone: boolean) {
+    const copy = parseScore(xml)
+    setFixUndone(copy, fix, undone)
+    const changed = serializeScore(copy)
+    setState((s) => {
+      const bars = new Map(s.checks.bars)
+      if (undone) bars.set(fix.bar, 'pitch-only')
+      else bars.delete(fix.bar)
+      return {
+        ...s,
+        xml: changed,
+        checks: { ...s.checks, bars },
+        murorasChoice: undone ? [...s.murorasChoice.filter((b) => b !== fix.bar), fix.bar] : s.murorasChoice.filter((b) => b !== fix.bar),
+        autoFixed: s.autoFixed?.map((f) => (f.bar === fix.bar ? { ...f, undone } : f)),
+      }
+    })
+  }
+
+  // How far off a bar is, and what Murora will listen for there, for the bar panels
+  function barStatus(bar: number) {
+    const { beats, expected } = barBeats(doc, bar)
+    const off = beats - expected
+    const addsUp = Math.abs(off) < 1e-9
+    const level = levelOf(checks, bar)
+    const text =
+      level === 'skip'
+        ? 'Murora skips this bar.'
+        : addsUp && level === 'everything'
+          ? 'This bar adds up now, so Murora checks it fully.'
+          : level === 'pitch-only'
+            ? 'Until it adds up, Murora only listens for the pitch in this bar.'
+            : `Murora checks this bar for ${LEVEL_NAMES[level].toLowerCase()}.`
+    const count = (
+      <p className={`review-beats${addsUp ? ' is-right' : ' is-off'}`} aria-live="polite">
+        {addsUp ? '✓ ' : ''}
+        {beatsLabel(beats)} of {beatsLabel(expected)} beats
+        {!addsUp && ` · ${beatsLabel(Math.abs(off))} ${off < 0 ? 'short' : 'too long'}`}
+      </p>
+    )
+    return { addsUp, level, text, count }
   }
 
   const levelChoices = (bar: number) => (
@@ -326,32 +374,40 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
   } else if (current?.kind === 'rhythm') {
     // Fixing the rhythm: the outcome is set (fix it, or Murora listens for pitch only),
     // so there are no level choices here, only how far off the bar is
-    const bar = current.bars[0]
-    const { beats, expected } = barBeats(doc, bar)
-    const off = beats - expected
-    const addsUp = Math.abs(off) < 1e-9
-    const level = levelOf(checks, bar)
-    const status =
-      level === 'skip'
-        ? 'Murora skips this bar.'
-        : addsUp && level === 'everything'
-          ? 'This bar adds up now, so Murora checks it fully.'
-          : level === 'pitch-only'
-            ? 'Until it adds up, Murora only listens for the pitch in this bar.'
-            : `Murora checks this bar for ${LEVEL_NAMES[level].toLowerCase()}.`
+    const { addsUp, level, text, count } = barStatus(current.bars[0])
     panel = (
       <>
         <div className="review-panel-head">
           <h2 className="review-panel-title">{barsLabel(current.bars)} · notes don’t add up</h2>
-          <p className={`review-beats${addsUp ? ' is-right' : ' is-off'}`} aria-live="polite">
-            {addsUp ? '✓ ' : ''}
-            {beatsLabel(beats)} of {beatsLabel(expected)} beats
-            {!addsUp && ` · ${beatsLabel(Math.abs(off))} ${off < 0 ? 'short' : 'too long'}`}
-          </p>
+          {count}
         </div>
         <p className="scan-note">Tap and fix the note or rest whose length looks wrong. It may help to compare with the Original.</p>
-        <p className={`review-level-note${addsUp && level === 'everything' ? ' is-right' : ''}`}>{status}</p>
+        <p className={`review-level-note${addsUp && level === 'everything' ? ' is-right' : ''}`}>{text}</p>
         <div className="review-actions review-actions--end">
+          <button type="button" className="button" onClick={() => check(current.id)}>
+            Next bar
+          </button>
+        </div>
+      </>
+    )
+  } else if (current?.kind === 'fixed') {
+    const fix = state.autoFixed?.find((f) => f.bar === current.bars[0])
+    const { count, text } = barStatus(current.bars[0])
+    panel = (
+      <>
+        <div className="review-panel-head">
+          <h2 className="review-panel-title">{barsLabel(current.bars)} · fixed by Murora</h2>
+          {count}
+        </div>
+        <p className="scan-note">
+          {fix?.undone ? `Back to how Murora first read it. ${text}` : 'Murora changed these 32nds to 16ths so the bar adds up.'}
+        </p>
+        <div className="review-actions review-actions--end">
+          {fix && (
+            <button type="button" className="button-link" onClick={() => setUndone(fix, !fix.undone)}>
+              {fix.undone ? 'Use Murora’s fix' : 'Undo'}
+            </button>
+          )}
           <button type="button" className="button" onClick={() => check(current.id)}>
             Next bar
           </button>

@@ -10,7 +10,7 @@ import { barAt, parseNoteKey, readLayout, type OsmdLike, type SheetLayout } from
 import { parseScore, type NoteRef } from './scoreEdit'
 import { scrollToAnchor, topBar, type Anchor, type BarPlace, type TopBarReader } from './viewAnchor'
 
-export type BarMark = 'unsure' | 'done'
+export type BarMark = 'unsure' | 'done' | 'fixed' // fixed: Murora fixed the bar itself
 
 type Props = {
   xml: string
@@ -187,11 +187,12 @@ export function ReviewSheet({
           return (
             <div
               key={bar}
-              className={`review-bar${mark === 'unsure' ? ' is-unsure' : ''}${selected ? ' is-selected' : ''}`}
+              className={`review-bar${mark === 'unsure' ? ' is-unsure' : ''}${mark === 'fixed' ? ' is-fixed' : ''}${selected ? ' is-selected' : ''}`}
               style={{ left: box.left - 3, top: box.top - 14, width: box.width + 6, height: box.height + 20 }}
             >
-              {(label || mark === 'done') && (
+              {(label || mark === 'done' || mark === 'fixed') && (
                 <span className="review-bar-tags">
+                  {mark === 'fixed' && !label && <span className="review-bar-label is-fixed">Fixed by Murora</span>}
                   {label && <span className="review-bar-label">{label}</span>}
                   {mark === 'done' && <span className="review-bar-done" aria-label={`Bar ${bar} checked`}>✓</span>}
                 </span>

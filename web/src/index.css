@@ -17,6 +17,7 @@
 
   /* Feedback (kept apart from the brand red so mistakes stand out) */
   --color-correct: #1e7f4f;
+  --color-correct-soft: #e6f3ec; /* pale green: soft backgrounds for things that are right */
   --color-wrong: #a33030;
   --color-off: #b85c00; /* sharp, flat, early or late */
 
@@ -1353,6 +1354,11 @@ a {
   border-top: 1px solid var(--color-border);
 }
 
+.scan-group-count.is-fixed {
+  background: var(--color-correct-soft);
+  color: var(--color-correct);
+}
+
 .scan-group-count {
   display: flex;
   flex-shrink: 0;
@@ -1507,6 +1513,11 @@ a {
   mix-blend-mode: multiply;
 }
 
+.review-bar.is-fixed {
+  background: var(--color-correct-soft);
+  mix-blend-mode: multiply;
+}
+
 .review-bar.is-selected {
   outline: 2px solid var(--color-accent);
 }
@@ -1529,6 +1540,10 @@ a {
   font-size: 0.7rem;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.review-bar-label.is-fixed {
+  color: var(--color-correct);
 }
 
 .review-bar-done {

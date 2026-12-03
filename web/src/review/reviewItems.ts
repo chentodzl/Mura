@@ -8,6 +8,7 @@ export type ReviewItem =
   | { kind: 'rhythm'; id: string; bars: number[] }
   | { kind: 'clef'; id: string; bars: number[]; part: number; staff: string; found: Clef; usual: Clef }
   | { kind: 'multi-rest'; id: string; bars: number[]; count: number }
+  | { kind: 'fixed'; id: string; bars: number[] } // a bar Murora fixed itself (16ths read as 32nds)
 
 function restCounts(xml: string): Map<number, number> {
   const counts = new Map<number, number>()
@@ -22,8 +23,8 @@ function restCounts(xml: string): Map<number, number> {
   return counts
 }
 
-export function buildItems(xml: string): ReviewItem[] {
-  const items: ReviewItem[] = []
+export function buildItems(xml: string, fixedBars: number[] = []): ReviewItem[] {
+  const items: ReviewItem[] = fixedBars.map((bar) => ({ kind: 'fixed', id: `fixed-${bar}`, bars: [bar] }))
   for (const { bar, reasons } of checkScore(xml).unsure) {
     if (reasons.includes('rhythm')) items.push({ kind: 'rhythm', id: `rhythm-${bar}`, bars: [bar] })
   }
@@ -46,12 +47,16 @@ export function startingChecks(items: ReviewItem[]): BarChecks {
   return { piece: 'everything', bars }
 }
 
-/** The review's two groups: quick checks that matter most (clefs, long rests), and rhythm */
-export type ReviewScope = 'important' | 'rhythm'
+/**
+ * The review's groups: quick checks that matter most (clefs, long rests), rhythm, and
+ * the bars Murora fixed itself
+ */
+export type ReviewScope = 'important' | 'rhythm' | 'fixed'
 
 export function inScope(item: ReviewItem, scope: ReviewScope | undefined): boolean {
   if (scope === 'rhythm') return item.kind === 'rhythm'
-  if (scope === 'important') return item.kind !== 'rhythm'
+  if (scope === 'important') return item.kind === 'clef' || item.kind === 'multi-rest'
+  if (scope === 'fixed') return item.kind === 'fixed'
   return true
 }
 
