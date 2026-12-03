@@ -273,7 +273,7 @@ describe('ScanFlow: reading', () => {
     expect(await screen.findByText(/Murora is sure about every bar\./)).toBeInTheDocument()
     const card = within(screen.getByRole('region', { name: 'Fixed by Murora' }))
     expect(card.getByRole('heading', { name: 'Murora fixed 1 bar itself' })).toBeInTheDocument()
-    expect(card.getByText('16ths were read as 32nds, so the bar didn’t add up. Murora changed them back to 16ths.')).toBeInTheDocument()
+    expect(card.getByText('It thinks it misread some note lengths in it.')).toBeInTheDocument()
 
     await user.click(card.getByRole('button', { name: 'Review the fixes' }))
     expect(screen.getByRole('heading', { name: 'Bar 2 · fixed by Murora' })).toBeInTheDocument()

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { checkScore } from '../scan/scoreXml'
 import { LEVEL_NAMES, LEVELS, PIECE_LEVELS, levelOf, shiftBars, type Level } from './barChecks'
 import { NoteLengthIcon, RestLengthIcon } from './NoteLengthIcon'
-import { setFixUndone, type AutoFix } from './autoFix'
+import { fixText, setFixUndone, type AutoFix } from './autoFix'
 import { OriginalPages } from './OriginalPages'
 import { noteKey } from './osmdLayout'
 import { pageBoxes } from './pageBoxes'
@@ -400,7 +400,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
           {count}
         </div>
         <p className="scan-note">
-          {fix?.undone ? `Back to how Murora first read it. ${text}` : 'Murora changed these 32nds to 16ths so the bar adds up.'}
+          {fix?.undone ? `Back to how Murora first read it. ${text}` : fix ? fixText(fix) : ''}
         </p>
         <div className="review-actions review-actions--end">
           {fix && (

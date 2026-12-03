@@ -600,8 +600,8 @@ export function ScanFlow({
               fixed.length,
               `Murora fixed ${plural(fixed.length, 'bar')} itself`,
               fixed.length === 1
-                ? '16ths were read as 32nds, so the bar didn’t add up. Murora changed them back to 16ths.'
-                : '16ths were read as 32nds, so the bars didn’t add up. Murora changed them back to 16ths.',
+                ? 'It thinks it misread some note lengths in it.'
+                : 'It thinks it misread some note lengths in them.',
               true,
             )}
             <button type="button" className="button-link scan-card-link" onClick={() => review('fixed')}>

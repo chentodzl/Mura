@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barAddsUp, fixSixteenths, setFixUndone } from './autoFix'
+import { barAddsUp, fixSixteenths, fixText, setFixUndone } from './autoFix'
 import { startReview } from './reviewState'
 import { parseScore, serializeScore } from './scoreEdit'
 
@@ -30,7 +30,14 @@ describe('fixSixteenths', () => {
     const doc = parseScore(score(eighths() + eighths(), group32() + group32(), eighths() + eighths()))
     const fixes = fixSixteenths(doc)
 
-    expect(fixes).toEqual([{ bar: 2, notes: [0, 1, 2, 3, 4, 5, 6, 7].map((index) => ({ part: 0, index, dotted: false })), undone: false }])
+    expect(fixes).toEqual([
+      {
+        bar: 2,
+        notes: [0, 1, 2, 3, 4, 5, 6, 7].map((index) => ({ part: 0, index, dotted: false, from: '32nd', to: '16th' })),
+        undone: false,
+      },
+    ])
+    expect(fixText(fixes[0])).toBe('Murora changed these 32nds to 16ths so the bar adds up.')
     expect(types(doc, 2)).toEqual(Array(8).fill('16th'))
     expect(barAddsUp(doc, 2)).toBe(true)
     // Two beams now, not three
@@ -68,6 +75,63 @@ describe('fixSixteenths', () => {
     setFixUndone(doc, fix, false)
     expect(types(doc, 2)).toEqual(Array(8).fill('16th'))
     expect(barAddsUp(doc, 2)).toBe(true)
+  })
+})
+
+describe('fixSixteenths: beamed groups lasting half a beat (rule 2)', () => {
+  const pair16 = () => n('16th', 2, ['begin', 'begin']) + n('16th', 2, ['end', 'end'])
+
+  it('turns a pair of 16ths that should be 8ths back into 8ths (bar 66 of the test sheet)', () => {
+    // A "16th pair" (½ beat) then 16th, 8th, 16th (1 beat): 1½ beats in 2/4
+    const bar66 = pair16() + n('16th', 2, ['begin', 'forward hook']) + n('eighth', 4, ['continue']) + n('16th', 2, ['end', 'backward hook'])
+    const doc = parseScore(score(eighths() + eighths(), bar66, eighths() + eighths()))
+    const [fix] = fixSixteenths(doc)
+
+    expect(fix.bar).toBe(2)
+    expect(types(doc, 2)).toEqual(['eighth', 'eighth', '16th', 'eighth', '16th']) // the one-beat group is left alone
+    expect(barAddsUp(doc, 2)).toBe(true)
+    expect(fixText(fix)).toBe('Murora changed these 16ths to 8ths so the bar adds up.')
+
+    setFixUndone(doc, fix, true)
+    expect(types(doc, 2)).toEqual(['16th', '16th', '16th', 'eighth', '16th'])
+  })
+
+  it('takes a beam off a mixed half-beat group (bar 63: 16th and two 32nds)', () => {
+    const group = n('16th', 2, ['begin', 'begin']) + n('32nd', 1, ['continue', 'continue', 'begin']) + n('32nd', 1, ['end', 'end', 'end'])
+    const doc = parseScore(score(eighths() + eighths(), eighths() + group, eighths() + eighths()))
+    const [fix] = fixSixteenths(doc)
+    expect(types(doc, 2)).toEqual(['eighth', 'eighth', 'eighth', '16th', '16th'])
+    expect(fixText(fix)).toBe('Murora took a beam off these notes so the bar adds up.')
+  })
+
+  it('only keeps a fix that makes the bar add up', () => {
+    // Half-beat group of 16ths, but the bar is short by more than it would gain
+    const doc = parseScore(score(eighths() + eighths(), pair16() + n('eighth', 4), eighths() + eighths()))
+    expect(fixSixteenths(doc)).toEqual([])
+  })
+
+  it('leaves time signatures counted in 8ths alone (6/8)', () => {
+    const xml = serializeScore(
+      parseScore(
+        `<score-partwise><part-list/><part id="P1"><measure number="1"><attributes><divisions>8</divisions><time><beats>6</beats><beat-type>8</beat-type></time></attributes>${n('eighth', 4).repeat(6)}</measure><measure number="2">${pair16()}${n('eighth', 4).repeat(4)}</measure><measure number="3">${n('eighth', 4).repeat(6)}</measure></part></score-partwise>`,
+      ),
+    )
+    expect(fixSixteenths(parseScore(xml))).toEqual([])
+  })
+
+  it('says it changed one note', () => {
+    expect(fixText({ bar: 1, notes: [{ part: 0, index: 0, dotted: false, from: '16th', to: 'eighth' }], undone: false })).toBe(
+      'Murora changed this 16th to an 8th so the bar adds up.',
+    )
+  })
+
+  it('undoes fixes saved before rule 2, which were all 32nds to 16ths', () => {
+    const doc = parseScore(score(eighths() + eighths(), group32() + group32(), eighths() + eighths()))
+    const [fix] = fixSixteenths(doc)
+    const saved = { ...fix, notes: fix.notes.map(({ part, index, dotted }) => ({ part, index, dotted })) }
+    setFixUndone(doc, saved, true)
+    expect(types(doc, 2)).toEqual(Array(8).fill('32nd'))
+    expect(fixText(saved)).toBe('Murora changed these 32nds to 16ths so the bar adds up.')
   })
 })
 
