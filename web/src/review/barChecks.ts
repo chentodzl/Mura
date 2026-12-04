@@ -10,18 +10,21 @@
 
 import { children } from './scoreEdit'
 
-export const LEVELS = ['everything', 'pitch-and-tempo', 'pitch-only', 'skip'] as const
+export const LEVELS = ['everything', 'pitch-only', 'skip'] as const
 export type Level = (typeof LEVELS)[number]
 
 export const LEVEL_NAMES: Record<Level, string> = {
   everything: 'Check everything',
-  'pitch-and-tempo': 'Pitch and tempo',
   'pitch-only': 'Pitch only',
   skip: 'Skip this bar',
 }
 
 // For the whole-piece choice ("Skip" makes no sense for a whole piece)
-export const PIECE_LEVELS: Level[] = ['everything', 'pitch-and-tempo', 'pitch-only']
+export const PIECE_LEVELS: Level[] = ['everything', 'pitch-only']
+
+// "Pitch and tempo" was dropped: it was for bars whose rhythm is wrong, and the tempo
+// can't be checked against a wrong rhythm. Sheets saved with it get Pitch only.
+const RETIRED: Record<string, Level> = { 'pitch-and-tempo': 'pitch-only' }
 
 export type BarChecks = {
   piece: Level
@@ -33,6 +36,21 @@ const PIECE_FIELD = 'murora-piece-check'
 
 export function isLevel(value: string): value is Level {
   return (LEVELS as readonly string[]).includes(value)
+}
+
+/** A level as saved, with retired levels swapped for today's (undefined if unknown). */
+export function savedLevel(value: string): Level | undefined {
+  return isLevel(value) ? value : RETIRED[value]
+}
+
+/** Checks saved before a level was retired, brought up to date. */
+export function upgradeChecks(checks: BarChecks): BarChecks {
+  const bars = new Map<number, Level>()
+  for (const [bar, level] of checks.bars) {
+    const now = savedLevel(level)
+    if (now) bars.set(bar, now)
+  }
+  return { piece: savedLevel(checks.piece) ?? 'everything', bars }
 }
 
 /** The level a bar is checked at: its own setting, or else the whole piece's. */
@@ -103,7 +121,8 @@ export function readBarChecks(doc: Document): BarChecks {
   const bars = new Map<number, Level>()
   for (const pair of ((misc && field(misc, BARS_FIELD)?.textContent) || '').split(/\s+/)) {
     const [bar, level] = pair.split(':')
-    if (Number(bar) > 0 && level && isLevel(level)) bars.set(Number(bar), level)
+    const known = level && savedLevel(level)
+    if (Number(bar) > 0 && known) bars.set(Number(bar), known)
   }
-  return { piece: isLevel(piece) ? piece : 'everything', bars }
+  return { piece: savedLevel(piece) ?? 'everything', bars }
 }

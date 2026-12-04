@@ -28,6 +28,7 @@ import { checkScore, mergePages, type ScoreCheck } from './scoreXml'
 import { barsLabel, clefName, type ReviewItem, type ReviewScope } from '../review/reviewItems'
 import { ReviewScreen } from '../review/ReviewScreen'
 import { finishReview, startReview, type ReviewState } from '../review/reviewState'
+import { upgradeChecks } from '../review/barChecks'
 import { saveScanPages, saveScanProgress, type SavedScan } from '../storage/scanProgress'
 
 type Page = PreparedPage & { url: string }
@@ -186,7 +187,11 @@ export function ScanFlow({
             const xml = mergePages(restored.map((page) => results.current.get(page.id)!))
             const fresh = startReview(xml) // the same as when first read, for the same count
             // A check saved before "Reset bar" gets its starting copy now
-            const review = saved.review && { ...saved.review, start: saved.review.start ?? fresh.start }
+            const review = saved.review && {
+              ...saved.review,
+              start: saved.review.start ?? fresh.start,
+              checks: upgradeChecks(saved.review.checks),
+            }
             setResult({ check: checkScore(fresh.xml), review: review ?? fresh })
             setStep(saved.step)
           } else if (saved.step === 'reading') {

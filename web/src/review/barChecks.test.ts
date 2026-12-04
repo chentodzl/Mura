@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { levelOf, readBarChecks, shiftBars, writeBarChecks, type BarChecks } from './barChecks'
+import { levelOf, readBarChecks, shiftBars, upgradeChecks, writeBarChecks, type BarChecks } from './barChecks'
 import { parseScore, serializeScore } from './scoreEdit'
 
 const blank = () =>
@@ -14,18 +14,18 @@ describe('bar checks', () => {
 
   it('are saved in the sheet and read back', () => {
     const doc = blank()
-    writeBarChecks(doc, { piece: 'pitch-and-tempo', bars: new Map([[12, 'skip'], [3, 'pitch-only']]) })
+    writeBarChecks(doc, { piece: 'pitch-only', bars: new Map([[12, 'skip'], [3, 'everything']]) })
     const again = readBarChecks(parseScore(serializeScore(doc)))
-    expect(again.piece).toBe('pitch-and-tempo')
-    expect([...again.bars]).toEqual([[3, 'pitch-only'], [12, 'skip']])
+    expect(again.piece).toBe('pitch-only')
+    expect([...again.bars]).toEqual([[3, 'everything'], [12, 'skip']])
   })
 
   it('are saved where MusicXML expects them', () => {
     const doc = blank()
-    writeBarChecks(doc, { piece: 'everything', bars: new Map([[2, 'pitch-and-tempo']]) })
+    writeBarChecks(doc, { piece: 'everything', bars: new Map([[2, 'pitch-only']]) })
     const xml = serializeScore(doc)
     expect(xml).toContain(
-      '<identification><miscellaneous><miscellaneous-field name="murora-piece-check">everything</miscellaneous-field><miscellaneous-field name="murora-bar-checks">2:pitch-and-tempo</miscellaneous-field></miscellaneous></identification>',
+      '<identification><miscellaneous><miscellaneous-field name="murora-piece-check">everything</miscellaneous-field><miscellaneous-field name="murora-bar-checks">2:pitch-only</miscellaneous-field></miscellaneous></identification>',
     )
     // After the title, before the part list
     expect(xml.indexOf('<work>')).toBeLessThan(xml.indexOf('<identification>'))
@@ -48,6 +48,18 @@ describe('bar checks', () => {
 
   it('reads a sheet with no settings as "check everything"', () => {
     expect(readBarChecks(blank())).toEqual({ piece: 'everything', bars: new Map() })
+  })
+
+  it('reads the retired "Pitch and tempo" as Pitch only, and drops levels it doesn’t know', () => {
+    const doc = parseScore(
+      '<score-partwise><identification><miscellaneous><miscellaneous-field name="murora-piece-check">pitch-and-tempo</miscellaneous-field><miscellaneous-field name="murora-bar-checks">2:pitch-and-tempo 4:skip 6:loud</miscellaneous-field></miscellaneous></identification><part-list/></score-partwise>',
+    )
+    expect(readBarChecks(doc)).toEqual({ piece: 'pitch-only', bars: new Map([[2, 'pitch-only'], [4, 'skip']]) })
+  })
+
+  it('brings checks saved mid-review up to date', () => {
+    const saved = { piece: 'pitch-and-tempo', bars: new Map([[2, 'pitch-and-tempo'], [4, 'skip']]) } as unknown as BarChecks
+    expect(upgradeChecks(saved)).toEqual({ piece: 'pitch-only', bars: new Map([[2, 'pitch-only'], [4, 'skip']]) })
   })
 
   it('moves bar settings along when bars are added before them', () => {

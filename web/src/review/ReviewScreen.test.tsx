@@ -235,6 +235,8 @@ describe('ReviewScreen', () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'tap bar 6' }))
     expect(heading('Bar 6')).toBeInTheDocument()
+    expect(levels().getAllByRole('button').map((b) => b.textContent)).toEqual(['Check everything', 'Pitch only', 'Skip this bar'])
+    expect(screen.getByRole('combobox', { name: 'Whole piece:' })).toHaveTextContent(/^Check everythingPitch only$/)
     await user.click(screen.getByRole('button', { name: 'Skip this bar' }))
     expect(json('labels')).toContainEqual([6, 'Skip this bar'])
 
@@ -352,13 +354,14 @@ describe('ReviewScreen', () => {
 
   it('saves the bar checks in the finished sheet, named after the music', async () => {
     const { user, onDone } = setup()
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Whole piece:' }), 'Pitch and tempo')
+    await user.click(screen.getByRole('button', { name: 'tap bar 6' }))
+    await user.click(screen.getByRole('button', { name: 'Skip this bar' }))
     const doc = await finish(user, onDone)
 
     expect((onDone.mock.calls[0][0] as File).name).toBe('Jayden Normal.musicxml')
     const checks = readBarChecks(doc)
-    expect(checks.piece).toBe('pitch-and-tempo')
-    expect([...checks.bars]).toEqual([[3, 'pitch-only']])
+    expect(checks.piece).toBe('everything')
+    expect([...checks.bars]).toEqual([[3, 'pitch-only'], [6, 'skip']])
   })
 
   it('sums up before practising, and says what is still open', async () => {
