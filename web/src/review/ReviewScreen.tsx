@@ -122,7 +122,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
   // After an item is checked, go on to the next one still open further on in the
   // music, then back to any skipped earlier, then the summary
   function check(id: string, update: Partial<ReviewState> = {}) {
-    const after = { ...state, ...update, done: [...state.done, id] }
+    const after = { ...state, ...update, done: state.done.includes(id) ? state.done : [...state.done, id] }
     setState(after)
     const from = after.items.find((item) => item.id === id)?.bars[0] ?? 0
     const stillOpen = after.items.filter((item) => !after.done.includes(item.id) && inScope(item, after.scope))
@@ -150,6 +150,20 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     })
   }
 
+  // Whether a bar's notes add up, the way the list of bars to check sees it
+  const addsUpIn = (music: string, bar: number) =>
+    !checkScore(music).unsure.some((u) => u.bar === bar && u.reasons.includes('rhythm'))
+
+  // A bar whose notes didn't add up counts as checked as soon as they do, without
+  // waiting for "Next bar". An edit that breaks it again opens it again, but a bar
+  // the player moved on from as it was stays checked.
+  function rhythmDone(s: ReviewState, bar: number, addedUp: boolean, addsUp: boolean): string[] {
+    const id = `rhythm-${bar}`
+    if (!s.items.some((item) => item.id === id)) return s.done
+    if (addsUp) return s.done.includes(id) ? s.done : [...s.done, id]
+    return addedUp ? s.done.filter((d) => d !== id) : s.done
+  }
+
   // A bar whose level Murora still chooses is checked fully once its notes add up,
   // and for pitch only while they don't
   // A change to a bar's rhythm (a length, an added or removed note). A note added or
@@ -159,6 +173,8 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     const copy = parseScore(xml)
     const shift = change(copy)
     const changed = serializeScore(copy)
+    const addedUp = addsUpIn(xml, bar)
+    const addsUp = addsUpIn(changed, bar)
     setState((s) => {
       const autoFixed = !shift
         ? s.autoFixed
@@ -176,12 +192,12 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
                   ),
                 },
           )
-      if (!s.murorasChoice.includes(bar)) return { ...s, xml: changed, autoFixed }
-      const addsUp = !checkScore(changed).unsure.some((u) => u.bar === bar && u.reasons.includes('rhythm'))
+      const done = rhythmDone(s, bar, addedUp, addsUp)
+      if (!s.murorasChoice.includes(bar)) return { ...s, xml: changed, autoFixed, done }
       const bars = new Map(s.checks.bars)
       if (addsUp) bars.delete(bar)
       else bars.set(bar, 'pitch-only')
-      return { ...s, xml: changed, autoFixed, checks: { ...s.checks, bars } }
+      return { ...s, xml: changed, autoFixed, done, checks: { ...s.checks, bars } }
     })
   }
 
@@ -240,6 +256,8 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     resetBar(copy, startDoc, bar)
     const changed = serializeScore(copy)
     const startFix = state.start.autoFixed.find((fix) => fix.bar === bar)
+    const addedUp = addsUpIn(xml, bar)
+    const addsUp = addsUpIn(changed, bar)
     setState((s) => {
       const bars = new Map(s.checks.bars)
       let murorasChoice = s.murorasChoice
@@ -247,13 +265,13 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
         bars.delete(bar)
         murorasChoice = murorasChoice.filter((b) => b !== bar)
       } else if (murorasChoice.includes(bar)) {
-        const addsUp = !checkScore(changed).unsure.some((u) => u.bar === bar && u.reasons.includes('rhythm'))
         if (addsUp) bars.delete(bar)
         else bars.set(bar, 'pitch-only')
       }
       return {
         ...s,
         xml: changed,
+        done: rhythmDone(s, bar, addedUp, addsUp),
         checks: { ...s.checks, bars },
         murorasChoice,
         autoFixed: s.autoFixed?.map((fix) => (fix.bar === bar && startFix ? { ...startFix, undone: false } : fix)),

@@ -281,18 +281,45 @@ describe('ReviewScreen', () => {
       panel().getByText('Bar 3 adds up now, so Murora checks it like the rest of the piece: Check everything.'),
     ).toBeInTheDocument()
     expect(json('labels')).toEqual([])
+    expect(json('marks')).toContainEqual([3, 'done']) // checked now, not red, without "Next bar"
 
-    // Too long again: back to pitch only
+    // Too long again: back to pitch only, and to check again
     await user.click(panel().getByRole('button', { name: 'Dotted' }))
     expect(panel().getByText('6 of 4 beats · 2 too long')).toBeInTheDocument()
     expect(json('labels')).toEqual([[3, 'Pitch only']])
+    expect(json('marks')).toContainEqual([3, 'unsure'])
 
     await user.click(panel().getByRole('button', { name: 'Dotted' }))
+    expect(json('marks')).toContainEqual([3, 'done'])
     await user.click(panel().getByRole('button', { name: 'Done' }))
     const doc = await finish(user, onDone)
     const fixed = doc.getElementsByTagName('measure')[2].getElementsByTagName('note')[0]
     expect(fixed.getElementsByTagName('type')[0].textContent).toBe('whole')
     expect(readBarChecks(doc).bars.has(3)).toBe(false)
+  })
+
+  it('counts a bar as checked once its notes add up, even when the player jumps elsewhere', async () => {
+    const { user, onChange } = setup()
+    await user.click(screen.getByRole('button', { name: 'Next bar to check' }))
+    expect(screen.getByText('Bar 3 · 2 of 3 to check')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'tap the note in bar 3' }))
+    await user.click(panel().getByRole('button', { name: 'Whole note' }))
+
+    await user.click(screen.getByRole('button', { name: 'tap bar 6' }))
+    expect(json('marks')).toContainEqual([3, 'done'])
+    expect((onChange.mock.lastCall![0] as ReviewState).done).toEqual(['rhythm-3'])
+    expect(screen.getByRole('button', { name: 'Next bar to check' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next bar to check' }))
+    expect(screen.queryByText(/Bar 3 ·/)).not.toBeInTheDocument() // the arrows skip it now
+  })
+
+  it('opens a bar again when Reset bar undoes the player’s fix', async () => {
+    const { user } = setup()
+    await user.click(screen.getByRole('button', { name: 'tap the note in bar 3' }))
+    await user.click(panel().getByRole('button', { name: 'Whole note' }))
+    expect(json('marks')).toContainEqual([3, 'done'])
+    await user.click(panel().getByRole('button', { name: 'Reset bar' }))
+    expect(json('marks')).toContainEqual([3, 'unsure'])
   })
 
   it('fixes a rest’s length: a whole rest fills the bar', async () => {
