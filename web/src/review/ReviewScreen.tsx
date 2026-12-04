@@ -7,6 +7,7 @@ import { checkScore } from '../scan/scoreXml'
 import { LEVEL_NAMES, LEVELS, PIECE_LEVELS, levelOf, shiftBars, type Level } from './barChecks'
 import { NoteLengthIcon, RestLengthIcon } from './NoteLengthIcon'
 import { fixText, setFixUndone, type AutoFix } from './autoFix'
+import { barMatches, resetBar } from './barReset'
 import { OriginalPages } from './OriginalPages'
 import { noteKey } from './osmdLayout'
 import { pageBoxes } from './pageBoxes'
@@ -76,6 +77,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
 
   const { xml, items, done, checks, scope } = state
   const doc = useMemo(() => parseScore(xml), [xml])
+  const startDoc = useMemo(() => (state.start ? parseScore(state.start.xml) : null), [state.start])
   const boxes = useMemo(() => pageBoxes(doc), [doc])
   // The arrows step through the group the player chose; any open item can still be tapped
   const scoped = items.filter((item) => inScope(item, scope))
@@ -213,6 +215,10 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     }
     const copy = parseScore(xml)
     const change = setRestCount(copy, item.bars[0], count)
+    // The starting copy gets the same rest count, so its bars line up for "Reset bar"
+    const start = state.start && parseScore(state.start.xml)
+    if (start) setRestCount(start, item.bars[0], count)
+    const shiftFix = (fix: AutoFix) => (fix.bar > item.bars[0] ? { ...fix, bar: fix.bar + change } : fix)
     const updated = shiftItems(items, item.bars[0], change).map((it) =>
       it.id === item.id ? { ...it, count } : it,
     )
@@ -221,9 +227,48 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
       items: updated,
       checks: { ...checks, bars: shiftBars(checks.bars, item.bars[0], change) },
       murorasChoice: state.murorasChoice.map((bar) => (bar > item.bars[0] ? bar + change : bar)),
-      autoFixed: state.autoFixed?.map((fix) => (fix.bar > item.bars[0] ? { ...fix, bar: fix.bar + change } : fix)),
+      autoFixed: state.autoFixed?.map(shiftFix),
+      start: start && state.start ? { xml: serializeScore(start), autoFixed: state.start.autoFixed.map(shiftFix) } : state.start,
     })
   }
+
+  // "Reset bar": back to how Murora read it when checking started, Murora's own fix
+  // included. Its level goes back to Murora's choice too, unless the player chose one.
+  function reset(bar: number) {
+    if (!state.start || !startDoc) return
+    const copy = parseScore(xml)
+    resetBar(copy, startDoc, bar)
+    const changed = serializeScore(copy)
+    const startFix = state.start.autoFixed.find((fix) => fix.bar === bar)
+    setState((s) => {
+      const bars = new Map(s.checks.bars)
+      let murorasChoice = s.murorasChoice
+      if (startFix) {
+        bars.delete(bar)
+        murorasChoice = murorasChoice.filter((b) => b !== bar)
+      } else if (murorasChoice.includes(bar)) {
+        const addsUp = !checkScore(changed).unsure.some((u) => u.bar === bar && u.reasons.includes('rhythm'))
+        if (addsUp) bars.delete(bar)
+        else bars.set(bar, 'pitch-only')
+      }
+      return {
+        ...s,
+        xml: changed,
+        checks: { ...s.checks, bars },
+        murorasChoice,
+        autoFixed: s.autoFixed?.map((fix) => (fix.bar === bar && startFix ? { ...startFix, undone: false } : fix)),
+      }
+    })
+    setNote(null)
+  }
+
+  // Shown only once the player has changed the bar
+  const resetButton = (bar: number) =>
+    startDoc && !barMatches(doc, startDoc, bar) ? (
+      <button type="button" className="button-link" title="Put this bar back to how Murora read it" onClick={() => reset(bar)}>
+        Reset bar
+      </button>
+    ) : null
 
   // Undo puts the bar back to how it was first read, checked for pitch only like any
   // bar that doesn't add up; "Use Murora's fix" makes the fix again
@@ -386,6 +431,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
           </p>
         )}
         <div className="review-actions review-actions--end">
+          {resetButton(note.bar)}
           <button type="button" className="button" onClick={() => setNote(null)}>
             Done
           </button>
@@ -424,6 +470,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
         <p className="scan-note">Tap a note or rest to change it.</p>
         {levelChoices(selection.bar)}
         <div className="review-actions review-actions--end">
+          {resetButton(selection.bar)}
           <button
             type="button"
             className="button"
@@ -447,6 +494,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
         <p className="scan-note">Tap and fix the note or rest whose length looks wrong. It may help to compare with the Original.</p>
         <p className={`review-level-note${addsUp && level === 'everything' ? ' is-right' : ''}`}>{text}</p>
         <div className="review-actions review-actions--end">
+          {resetButton(current.bars[0])}
           <button type="button" className="button" onClick={() => check(current.id)}>
             Next bar
           </button>
@@ -454,8 +502,15 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
       </>
     )
   } else if (current?.kind === 'fixed') {
-    const fix = state.autoFixed?.find((f) => f.bar === current.bars[0])
-    const { count, text } = barStatus(current.bars[0])
+    const bar = current.bars[0]
+    const fix = state.autoFixed?.find((f) => f.bar === bar)
+    const { count, text } = barStatus(bar)
+    // Undo and "Use Murora's fix" switch between two known versions of the bar; once
+    // the player has changed it in other ways, Reset bar takes their place
+    const startFix = state.start?.autoFixed.find((f) => f.bar === bar)
+    const asRead = startDoc && startFix ? parseScore(serializeScore(startDoc)) : null
+    if (asRead && startFix) setFixUndone(asRead, startFix, true)
+    const edited = Boolean(startDoc && asRead && !barMatches(doc, startDoc, bar) && !barMatches(doc, asRead, bar))
     panel = (
       <>
         <div className="review-panel-head">
@@ -463,14 +518,16 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
           {count}
         </div>
         <p className="scan-note">
-          {fix?.undone ? `Back to how Murora first read it. ${text}` : fix ? fixText(fix) : ''}
+          {edited ? text : fix?.undone ? `Back to how Murora first read it. ${text}` : fix ? fixText(fix) : ''}
         </p>
         <div className="review-actions review-actions--end">
-          {fix && (
-            <button type="button" className="button-link" onClick={() => setUndone(fix, !fix.undone)}>
-              {fix.undone ? 'Use Murora’s fix' : 'Undo'}
-            </button>
-          )}
+          {edited
+            ? resetButton(bar)
+            : fix && (
+                <button type="button" className="button-link" onClick={() => setUndone(fix, !fix.undone)}>
+                  {fix.undone ? 'Use Murora’s fix' : 'Undo'}
+                </button>
+              )}
           <button type="button" className="button" onClick={() => check(current.id)}>
             Next bar
           </button>
@@ -497,7 +554,13 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
             onClick={() => {
               const copy = parseScore(xml)
               changeClef(copy, current)
-              check(current.id, { xml: serializeScore(copy) })
+              // The starting copy gets the clef too, so "Reset bar" keeps it
+              const start = state.start && parseScore(state.start.xml)
+              if (start) changeClef(start, current)
+              check(current.id, {
+                xml: serializeScore(copy),
+                start: start && state.start ? { ...state.start, xml: serializeScore(start) } : state.start,
+              })
             }}
           >
             Change to {clefName(current.usual)}

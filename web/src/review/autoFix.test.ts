@@ -142,6 +142,8 @@ describe('startReview with Murora’s fixes', () => {
     expect(state.items).toEqual([{ kind: 'fixed', id: 'fixed-2', bars: [2] }]) // no "doesn't add up" item
     expect(state.checks.bars.has(2)).toBe(false)
     expect(types(parseScore(state.xml), 2)).toEqual(Array(8).fill('16th'))
+    // Kept as the starting copy for "Reset bar", Murora's fix included
+    expect(state.start).toEqual({ xml: state.xml, autoFixed: state.autoFixed })
   })
 
   it('leaves the music as it came when there is nothing to fix', () => {

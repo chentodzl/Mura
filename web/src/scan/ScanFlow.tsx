@@ -185,7 +185,9 @@ export function ScanFlow({
           if (saved.step === 'ready' || saved.step === 'review') {
             const xml = mergePages(restored.map((page) => results.current.get(page.id)!))
             const fresh = startReview(xml) // the same as when first read, for the same count
-            setResult({ check: checkScore(fresh.xml), review: saved.review ?? fresh })
+            // A check saved before "Reset bar" gets its starting copy now
+            const review = saved.review && { ...saved.review, start: saved.review.start ?? fresh.start }
+            setResult({ check: checkScore(fresh.xml), review: review ?? fresh })
             setStep(saved.step)
           } else if (saved.step === 'reading') {
             void readRef.current(restored)

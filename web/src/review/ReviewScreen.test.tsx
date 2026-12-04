@@ -463,7 +463,7 @@ describe('ReviewScreen', () => {
     expect(heading('All 1 item checked')).toBeInTheDocument()
   })
 
-  it('keeps Murora’s fix undoable after a note in its bar is removed', async () => {
+  it('offers Reset bar instead of Undo once the player changed a bar Murora fixed', async () => {
     const n = (type: string, duration: number) =>
       `<note><pitch><step>C</step><octave>5</octave></pitch><duration>${duration}</duration><voice>1</voice><type>${type}</type></note>`
     const eighths = n('eighth', 4).repeat(4)
@@ -471,15 +471,58 @@ describe('ReviewScreen', () => {
     const user = userEvent.setup()
     const onDone = vi.fn()
     render(<ReviewScreen initial={{ ...startReview(fixable), scope: 'fixed' }} pages={[]} name="Jayden Hard" onBack={vi.fn()} onDone={onDone} />)
+    expect(panel().queryByRole('button', { name: 'Reset bar' })).not.toBeInTheDocument() // nothing changed yet
 
     await user.click(screen.getByRole('button', { name: 'tap the first note in bar 2' }))
     await user.click(panel().getByRole('button', { name: 'Remove' }))
+    expect(panel().getByRole('button', { name: 'Reset bar' })).toBeInTheDocument() // beside Done
     await user.click(panel().getByRole('button', { name: 'Done' }))
-    await user.click(panel().getByRole('button', { name: 'Undo' }))
+    expect(panel().queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+    expect(panel().getByText('1¾ of 2 beats · ¼ short')).toBeInTheDocument()
+
+    await user.click(panel().getByRole('button', { name: 'Reset bar' }))
+    expect(panel().getByText('✓ 2 of 2 beats')).toBeInTheDocument() // Murora's fix is back
+    expect(panel().getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    expect(panel().queryByRole('button', { name: 'Reset bar' })).not.toBeInTheDocument()
 
     const doc = await finish(user, onDone)
     const types = Array.from(doc.getElementsByTagName('measure')[1].getElementsByTagName('type')).map((t) => t.textContent)
-    expect(types).toEqual(Array(7).fill('32nd')) // the seven notes left, each put back
+    expect(types).toEqual(Array(8).fill('16th'))
+  })
+
+  it('resets a bar the player changed, back to how Murora read it', async () => {
+    const { user, onDone } = setup()
+    // Bar 3: one note lasting 3 beats; make it a whole note, then add a note after it
+    await user.click(screen.getByRole('button', { name: 'tap the note in bar 3' }))
+    expect(panel().queryByRole('button', { name: 'Reset bar' })).not.toBeInTheDocument()
+    await user.click(panel().getByRole('button', { name: 'Whole note' }))
+    await user.click(panel().getByRole('button', { name: 'Add after' }))
+    expect(panel().getByText('8 of 4 beats · 4 too long')).toBeInTheDocument()
+
+    await user.click(panel().getByRole('button', { name: 'Reset bar' }))
+    // As Murora read it, and checked for pitch only again
+    await user.click(screen.getByRole('button', { name: 'tap bar 3' }))
+    expect(heading('Bar 3 · notes don’t add up')).toBeInTheDocument()
+    expect(panel().getByText('3 of 4 beats · 1 short')).toBeInTheDocument()
+    expect(json('labels')).toEqual([[3, 'Pitch only']])
+    expect(panel().queryByRole('button', { name: 'Reset bar' })).not.toBeInTheDocument()
+
+    const doc = await finish(user, onDone)
+    const bar3 = doc.getElementsByTagName('measure')[2]
+    expect(bar3.getElementsByTagName('note')).toHaveLength(1)
+    expect(bar3.getElementsByTagName('duration')[0].textContent).toBe('3')
+  })
+
+  it('keeps a clef fix when a bar is reset', async () => {
+    const { user, onDone } = setup()
+    await user.click(screen.getByRole('button', { name: 'Change to treble clef' })) // bars 1–2
+    await user.click(screen.getByRole('button', { name: 'tap bar 1' }))
+    await user.click(screen.getByRole('button', { name: 'tap the note in bar 3' }))
+    await user.click(panel().getByRole('button', { name: 'Whole note' }))
+    await user.click(panel().getByRole('button', { name: 'Reset bar' }))
+
+    const doc = await finish(user, onDone)
+    expect(noteName(doc, { part: 0, bar: 1, index: 0 })).toBe('E4') // still in treble clef
   })
 
   it('shows the original page with the unsure bars marked', async () => {
