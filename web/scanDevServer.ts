@@ -12,7 +12,7 @@
 //   500:      {"error": "failed"}       anything else
 //
 // The image is written to a temporary folder, read, and deleted straight away:
-// Murora never keeps uploaded pages.
+// Mura never keeps uploaded pages.
 
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -110,7 +110,7 @@ export function createScanHandler(options: Options = {}) {
       return
     }
     // Read the result, then delete the page before answering: nothing is kept
-    const folder = await mkdtemp(path.join(tmpdir(), 'murora-scan-'))
+    const folder = await mkdtemp(path.join(tmpdir(), 'mura-scan-'))
     let musicxml: Buffer | null = null
     let stderr = ''
     try {
@@ -151,7 +151,7 @@ export function createScanHandler(options: Options = {}) {
 // Only during `npm run dev`: a built site has no scanner until Modal is set up
 export function scanDevServer(): Plugin {
   return {
-    name: 'murora-scan-dev-server',
+    name: 'mura-scan-dev-server',
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use(createScanHandler())

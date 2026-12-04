@@ -1,8 +1,8 @@
-// How strictly Murora checks each bar of a scanned sheet (see logs/required-later.md).
+// How strictly Mura checks each bar of a scanned sheet (see logs/required-later.md).
 //
 // homr reads pitch far more reliably than rhythm, so a bar whose rhythm looks wrong
 // can be checked more loosely instead of being fixed by hand. Every level keeps the
-// bar's number of beats, so Murora keeps its place in the music.
+// bar's number of beats, so Mura keeps its place in the music.
 //
 // The settings are saved inside the sheet's MusicXML, in <miscellaneous-field>
 // (MusicXML's place for extra information that other apps ignore), so they stay
@@ -31,8 +31,8 @@ export type BarChecks = {
   bars: Map<number, Level> // only bars set on their own; others follow the piece
 }
 
-const BARS_FIELD = 'murora-bar-checks'
-const PIECE_FIELD = 'murora-piece-check'
+const BARS_FIELD = 'mura-bar-checks'
+const PIECE_FIELD = 'mura-piece-check'
 
 export function isLevel(value: string): value is Level {
   return (LEVELS as readonly string[]).includes(value)

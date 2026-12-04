@@ -1,4 +1,4 @@
-// "Check your music": after scanning, step through the bars Murora is unsure about,
+// "Check your music": after scanning, step through the bars Mura is unsure about,
 // fix what's easy to fix (a clef, a rest count, a note's pitch or length), and choose
 // how strictly each bar is checked. A switch shows the player's own page to compare.
 
@@ -146,7 +146,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     setState((s) => {
       const bars = new Map(s.checks.bars)
       bars.set(bar, level)
-      return { ...s, checks: { ...s.checks, bars }, murorasChoice: s.murorasChoice.filter((b) => b !== bar) }
+      return { ...s, checks: { ...s.checks, bars }, murasChoice: s.murasChoice.filter((b) => b !== bar) }
     })
   }
 
@@ -164,10 +164,10 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     return addedUp ? s.done.filter((d) => d !== id) : s.done
   }
 
-  // A bar whose level Murora still chooses is checked fully once its notes add up,
+  // A bar whose level Mura still chooses is checked fully once its notes add up,
   // and for pitch only while they don't
   // A change to a bar's rhythm (a length, an added or removed note). A note added or
-  // removed moves the notes after it along, so Murora's own fix in that bar, which
+  // removed moves the notes after it along, so Mura's own fix in that bar, which
   // remembers its notes by position, moves along with them.
   function editRhythm(bar: number, change: (doc: Document) => { part: number; at: number; by: 1 | -1 } | void) {
     const copy = parseScore(xml)
@@ -193,7 +193,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
                 },
           )
       const done = rhythmDone(s, bar, addedUp, addsUp)
-      if (!s.murorasChoice.includes(bar)) return { ...s, xml: changed, autoFixed, done }
+      if (!s.murasChoice.includes(bar)) return { ...s, xml: changed, autoFixed, done }
       const bars = new Map(s.checks.bars)
       if (addsUp) bars.delete(bar)
       else bars.set(bar, 'pitch-only')
@@ -242,14 +242,14 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
       xml: serializeScore(copy),
       items: updated,
       checks: { ...checks, bars: shiftBars(checks.bars, item.bars[0], change) },
-      murorasChoice: state.murorasChoice.map((bar) => (bar > item.bars[0] ? bar + change : bar)),
+      murasChoice: state.murasChoice.map((bar) => (bar > item.bars[0] ? bar + change : bar)),
       autoFixed: state.autoFixed?.map(shiftFix),
       start: start && state.start ? { xml: serializeScore(start), autoFixed: state.start.autoFixed.map(shiftFix) } : state.start,
     })
   }
 
-  // "Reset bar": back to how Murora read it when checking started, Murora's own fix
-  // included. Its level goes back to Murora's choice too, unless the player chose one.
+  // "Reset bar": back to how Mura read it when checking started, Mura's own fix
+  // included. Its level goes back to Mura's choice too, unless the player chose one.
   function reset(bar: number) {
     if (!state.start || !startDoc) return
     const copy = parseScore(xml)
@@ -260,11 +260,11 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     const addsUp = addsUpIn(changed, bar)
     setState((s) => {
       const bars = new Map(s.checks.bars)
-      let murorasChoice = s.murorasChoice
+      let murasChoice = s.murasChoice
       if (startFix) {
         bars.delete(bar)
-        murorasChoice = murorasChoice.filter((b) => b !== bar)
-      } else if (murorasChoice.includes(bar)) {
+        murasChoice = murasChoice.filter((b) => b !== bar)
+      } else if (murasChoice.includes(bar)) {
         if (addsUp) bars.delete(bar)
         else bars.set(bar, 'pitch-only')
       }
@@ -273,7 +273,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
         xml: changed,
         done: rhythmDone(s, bar, addedUp, addsUp),
         checks: { ...s.checks, bars },
-        murorasChoice,
+        murasChoice,
         autoFixed: s.autoFixed?.map((fix) => (fix.bar === bar && startFix ? { ...startFix, undone: false } : fix)),
       }
     })
@@ -283,13 +283,13 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
   // Shown only once the player has changed the bar
   const resetButton = (bar: number) =>
     startDoc && !barMatches(doc, startDoc, bar) ? (
-      <button type="button" className="button-link" title="Put this bar back to how Murora read it" onClick={() => reset(bar)}>
+      <button type="button" className="button-link" title="Put this bar back to how Mura read it" onClick={() => reset(bar)}>
         Reset bar
       </button>
     ) : null
 
   // Undo puts the bar back to how it was first read, checked for pitch only like any
-  // bar that doesn't add up; "Use Murora's fix" makes the fix again
+  // bar that doesn't add up; "Use Mura's fix" makes the fix again
   function setUndone(fix: AutoFix, undone: boolean) {
     const copy = parseScore(xml)
     setFixUndone(copy, fix, undone)
@@ -302,13 +302,13 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
         ...s,
         xml: changed,
         checks: { ...s.checks, bars },
-        murorasChoice: undone ? [...s.murorasChoice.filter((b) => b !== fix.bar), fix.bar] : s.murorasChoice.filter((b) => b !== fix.bar),
+        murasChoice: undone ? [...s.murasChoice.filter((b) => b !== fix.bar), fix.bar] : s.murasChoice.filter((b) => b !== fix.bar),
         autoFixed: s.autoFixed?.map((f) => (f.bar === fix.bar ? { ...f, undone } : f)),
       }
     })
   }
 
-  // How far off a bar is, and what Murora will listen for there, for the bar panels
+  // How far off a bar is, and what Mura will listen for there, for the bar panels
   function barStatus(bar: number) {
     const { beats, expected } = barBeats(doc, bar)
     const off = beats - expected
@@ -316,12 +316,12 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     const level = levelOf(checks, bar)
     const text =
       level === 'skip'
-        ? 'Murora skips this bar.'
+        ? 'Mura skips this bar.'
         : addsUp && level === 'everything'
-          ? 'This bar adds up now, so Murora checks it fully.'
+          ? 'This bar adds up now, so Mura checks it fully.'
           : level === 'pitch-only'
-            ? 'Until it adds up, Murora only listens for the pitch in this bar.'
-            : `Murora checks this bar for ${LEVEL_NAMES[level].toLowerCase()}.`
+            ? 'Until it adds up, Mura only listens for the pitch in this bar.'
+            : `Mura checks this bar for ${LEVEL_NAMES[level].toLowerCase()}.`
     const count = (
       <p className={`review-beats${addsUp ? ' is-right' : ' is-off'}`} aria-live="polite">
         {addsUp ? '✓ ' : ''}
@@ -346,7 +346,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
             onClick={() => setLevel(bar, level)}
           >
             {LEVEL_NAMES[level]}
-            {chosen && state.murorasChoice.includes(bar) && <small>Set by Murora</small>}
+            {chosen && state.murasChoice.includes(bar) && <small>Set by Mura</small>}
           </button>
         )
       })}
@@ -441,11 +441,11 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
             </button>
           )}
         </div>
-        {state.murorasChoice.includes(note.bar) && (
+        {state.murasChoice.includes(note.bar) && (
           <p className={`review-level-note${addsUp ? ' is-right' : ''}`}>
             {addsUp
-              ? `Bar ${note.bar} adds up now, so Murora checks it like the rest of the piece: ${LEVEL_NAMES[levelOf(checks, note.bar)]}.`
-              : `Murora checks bar ${note.bar} for ${LEVEL_NAMES[levelOf(checks, note.bar)].toLowerCase()} until its notes add up.`}
+              ? `Bar ${note.bar} adds up now, so Mura checks it like the rest of the piece: ${LEVEL_NAMES[levelOf(checks, note.bar)]}.`
+              : `Mura checks bar ${note.bar} for ${LEVEL_NAMES[levelOf(checks, note.bar)].toLowerCase()} until its notes add up.`}
           </p>
         )}
         <div className="review-actions review-actions--end">
@@ -473,7 +473,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
             {open.length === 0 ? `All ${plural(scoped.length, 'item')} checked` : `${plural(open.length, 'item')} still to check`}
           </h2>
           <p className="scan-note">
-            Murora will check {set.length ? `${piece}, except ${listed(set)}` : piece}. You can change any bar later.
+            Mura will check {set.length ? `${piece}, except ${listed(set)}` : piece}. You can change any bar later.
           </p>
         </div>
         <button type="button" className="button" onClick={() => onDone(finishReview(state, name))}>
@@ -500,7 +500,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
       </>
     )
   } else if (current?.kind === 'rhythm') {
-    // Fixing the rhythm: the outcome is set (fix it, or Murora listens for pitch only),
+    // Fixing the rhythm: the outcome is set (fix it, or Mura listens for pitch only),
     // so there are no level choices here, only how far off the bar is
     const { addsUp, level, text, count } = barStatus(current.bars[0])
     panel = (
@@ -523,7 +523,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     const bar = current.bars[0]
     const fix = state.autoFixed?.find((f) => f.bar === bar)
     const { count, text } = barStatus(bar)
-    // Undo and "Use Murora's fix" switch between two known versions of the bar; once
+    // Undo and "Use Mura's fix" switch between two known versions of the bar; once
     // the player has changed it in other ways, Reset bar takes their place
     const startFix = state.start?.autoFixed.find((f) => f.bar === bar)
     const asRead = startDoc && startFix ? parseScore(serializeScore(startDoc)) : null
@@ -532,18 +532,18 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     panel = (
       <>
         <div className="review-panel-head">
-          <h2 className="review-panel-title">{barsLabel(current.bars)} · fixed by Murora</h2>
+          <h2 className="review-panel-title">{barsLabel(current.bars)} · fixed by Mura</h2>
           {count}
         </div>
         <p className="scan-note">
-          {edited ? text : fix?.undone ? `Back to how Murora first read it. ${text}` : fix ? fixText(fix) : ''}
+          {edited ? text : fix?.undone ? `Back to how Mura first read it. ${text}` : fix ? fixText(fix) : ''}
         </p>
         <div className="review-actions review-actions--end">
           {edited
             ? resetButton(bar)
             : fix && (
                 <button type="button" className="button-link" onClick={() => setUndone(fix, !fix.undone)}>
-                  {fix.undone ? 'Use Murora’s fix' : 'Undo'}
+                  {fix.undone ? 'Use Mura’s fix' : 'Undo'}
                 </button>
               )}
           <button type="button" className="button" onClick={() => check(current.id)}>
@@ -594,7 +594,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
           {barsLabel(current.bars)} · a rest for {plural(count, 'bar')}
         </h2>
         <p className="scan-note">
-          Murora sometimes misreads the number on long rests. Is {count} right?
+          Mura sometimes misreads the number on long rests. Is {count} right?
         </p>
         <div className="review-actions">
           <button type="button" className="review-icon" aria-label="Fewer bars" onClick={() => setRestDraft(Math.max(2, count - 1))}>−</button>

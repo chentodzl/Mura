@@ -1,7 +1,7 @@
 // Working with the MusicXML that comes back from the scanner:
 // - mergePages: one score from the pages scanned one by one, without homr's made-up
 //   instrument names
-// - checkScore: how many bars, and which ones Murora is unsure about
+// - checkScore: how many bars, and which ones Mura is unsure about
 
 const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>\n'
 

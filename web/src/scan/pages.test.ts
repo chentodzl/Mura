@@ -1,4 +1,4 @@
-// The page sizes Murora sends to the scanner. (Drawing the pages needs a real
+// The page sizes Mura sends to the scanner. (Drawing the pages needs a real
 // browser canvas, so that part is checked in the browser, not here.)
 import { describe, expect, it } from 'vitest'
 import { MAX_SIDE, fitWithin, isPdf, pdfScale } from './pages'

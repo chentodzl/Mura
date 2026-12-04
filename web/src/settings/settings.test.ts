@@ -9,18 +9,18 @@ describe('settings', () => {
   it('remembers a change between visits', () => {
     changeSettings({ showNote: false })
     expect(getSettings().showNote).toBe(false)
-    expect(JSON.parse(localStorage.getItem('murora.settings')!)).toEqual({ showNote: false })
+    expect(JSON.parse(localStorage.getItem('mura.settings')!)).toEqual({ showNote: false })
   })
 
   it('reads what was saved last visit', () => {
-    localStorage.setItem('murora.settings', JSON.stringify({ showNote: false }))
+    localStorage.setItem('mura.settings', JSON.stringify({ showNote: false }))
     expect(loadSettings().showNote).toBe(false)
   })
 
   it('goes back to the defaults if the saved settings are broken', () => {
-    localStorage.setItem('murora.settings', '{not json')
+    localStorage.setItem('mura.settings', '{not json')
     expect(loadSettings()).toEqual({ showNote: true })
-    localStorage.setItem('murora.settings', JSON.stringify({ showNote: 'yes' }))
+    localStorage.setItem('mura.settings', JSON.stringify({ showNote: 'yes' }))
     expect(loadSettings()).toEqual({ showNote: true })
   })
 })

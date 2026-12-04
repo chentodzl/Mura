@@ -11,7 +11,7 @@ export type MicResult = { stream: MediaStream } | { problem: MicProblem }
 
 // The browser's sound cleanup is made for voice calls. It squashes loud notes,
 // removes steady tones as "noise" and cancels sounds it thinks are echoes, which
-// would change a sax's sound and pitch. Murora wants the sound as it is.
+// would change a sax's sound and pitch. Mura wants the sound as it is.
 export const MIC_SETTINGS: MediaTrackConstraints = {
   echoCancellation: false,
   noiseSuppression: false,
@@ -39,9 +39,9 @@ function problemFor(error: unknown): MicProblem {
   return 'failed'
 }
 
-// Whether Murora has already explained why it needs the microphone. After the
+// Whether Mura has already explained why it needs the microphone. After the
 // first time, Start goes straight to the browser, which may not ask again.
-const EXPLAINED_KEY = 'murora.micExplained'
+const EXPLAINED_KEY = 'mura.micExplained'
 
 export function micExplained(): boolean {
   try {

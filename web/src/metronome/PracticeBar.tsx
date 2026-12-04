@@ -52,7 +52,7 @@ type Props = {
 
 // The practice controls at the bottom of the sheet page, where they're easiest
 // to reach on an iPad on a music stand: tempo, Start, and the count-in.
-export function PracticeBar({ beatsPerBar = 4, sheetName = 'Murora', onTake }: Props) {
+export function PracticeBar({ beatsPerBar = 4, sheetName = 'Mura', onTake }: Props) {
   // The metronome and the recorder share one audio clock, so every sound the
   // player makes can be lined up with every click
   const contextRef = useRef<AudioContext | null>(null)

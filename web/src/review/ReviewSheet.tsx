@@ -1,5 +1,5 @@
 // The scanned sheet on the review screen: OSMD draws the music, and boxes over it
-// mark the bars Murora is unsure about, the selected bar, and each bar's checking
+// mark the bars Mura is unsure about, the selected bar, and each bar's checking
 // level. A tap on a note picks that note; a tap anywhere else in a bar picks the bar.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
@@ -11,7 +11,7 @@ import { barAt, parseNoteKey, readLayout, type OsmdLike, type SheetLayout } from
 import { parseScore, type NoteRef } from './scoreEdit'
 import { scrollToAnchor, topBar, type Anchor, type BarPlace, type TopBarReader } from './viewAnchor'
 
-export type BarMark = 'unsure' | 'done' | 'fixed' // fixed: Murora fixed the bar itself
+export type BarMark = 'unsure' | 'done' | 'fixed' // fixed: Mura fixed the bar itself
 
 type Props = {
   xml: string
@@ -210,7 +210,7 @@ export function ReviewSheet({
       {status === 'loading' && <p className="sheet-status">Drawing the music…</p>}
       {status === 'error' && (
         <p className="sheet-status sheet-error" role="alert">
-          Murora couldn't draw this music.
+          Mura couldn't draw this music.
         </p>
       )}
       <div ref={wrapperRef} className="review-sheet-area" onClick={tap}>
@@ -228,7 +228,7 @@ export function ReviewSheet({
             >
               {(label || mark === 'done' || mark === 'fixed') && (
                 <span className="review-bar-tags">
-                  {mark === 'fixed' && !label && <span className="review-bar-label is-fixed">Fixed by Murora</span>}
+                  {mark === 'fixed' && !label && <span className="review-bar-label is-fixed">Fixed by Mura</span>}
                   {label && <span className="review-bar-label">{label}</span>}
                   {mark === 'done' && <span className="review-bar-done" aria-label={`Bar ${bar} checked`}>✓</span>}
                 </span>

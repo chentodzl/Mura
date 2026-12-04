@@ -1,4 +1,4 @@
-// The player's own pages on the review screen, with the bars Murora is unsure about
+// The player's own pages on the review screen, with the bars Mura is unsure about
 // marked where they sit on the page (from homr's note positions, so roughly).
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'

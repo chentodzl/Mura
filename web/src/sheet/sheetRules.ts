@@ -1,4 +1,4 @@
-// Layout rules for every drawing of sheet music in Murora (the practice page and the
+// Layout rules for every drawing of sheet music in Mura (the practice page and the
 // review screen), so both look the same and like the player's own copy.
 
 type Rules = {

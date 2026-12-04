@@ -122,7 +122,7 @@ describe('ReviewSheet', () => {
   it('says so when the music can’t be drawn', async () => {
     osmdMock.load.mockRejectedValue(new Error('bad file'))
     setup()
-    expect(await screen.findByRole('alert')).toHaveTextContent("Murora couldn't draw this music.")
+    expect(await screen.findByRole('alert')).toHaveTextContent("Mura couldn't draw this music.")
   })
 
   it('stops the drawing when the screen closes', async () => {

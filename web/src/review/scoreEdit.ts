@@ -296,7 +296,7 @@ export function isRest(doc: Document, ref: NoteRef): boolean {
 const isBarRest = (note: Element) => children(note, 'rest')[0]?.getAttribute('measure') === 'yes'
 
 /**
- * How long a note or rest is drawn: its length (if one Murora offers) and whether
+ * How long a note or rest is drawn: its length (if one Mura offers) and whether
  * it's dotted. A rest for the whole bar counts as a whole rest, whatever the time.
  */
 export function noteLength(doc: Document, ref: NoteRef): { length: Length | null; dotted: boolean } {

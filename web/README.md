@@ -1,4 +1,4 @@
-# Murora website
+# Mura website
 
 React + TypeScript, built with Vite.
 

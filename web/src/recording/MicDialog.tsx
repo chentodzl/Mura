@@ -5,11 +5,11 @@ export type MicDialogKind = 'explain' | MicProblem
 
 const TEXT: Record<MicDialogKind, { title: string; body: string }> = {
   explain: {
-    title: 'Murora needs to hear you play',
+    title: 'Mura needs to hear you play',
     body: 'Your playing stays on this device.',
   },
   blocked: {
-    title: 'The microphone is off for Murora',
+    title: 'The microphone is off for Mura',
     body: 'Allow the microphone for this site in your browser’s settings.',
   },
   'no-mic': {
@@ -33,7 +33,7 @@ type Props = {
   onClose: () => void
 }
 
-// Explains why Murora wants the microphone before the browser asks. If the
+// Explains why Mura wants the microphone before the browser asks. If the
 // browser's box comes out of nowhere, people often tap Block, and on an iPad
 // that's hard to undo. Also says what to do when the microphone can't be used.
 export function MicDialog({ kind, onUseMic, onMetronomeOnly, onClose }: Props) {

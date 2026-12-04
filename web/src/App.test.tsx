@@ -49,12 +49,12 @@ describe('App', () => {
 
   it('shows the app name and main heading', async () => {
     await renderApp()
-    expect(screen.getByText('Murora')).toBeInTheDocument()
+    expect(screen.getByText('Mura')).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { level: 1, name: /practise with a friend/i }),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('Murora listens as you play and shows you what to improve.'),
+      screen.getByText('Mura listens as you play and shows you what to improve.'),
     ).toBeInTheDocument()
   })
 
@@ -180,7 +180,7 @@ describe('App', () => {
 
     await openFile(new File(['data'], 'notes.docx'))
 
-    expect(screen.getByRole('alert')).toHaveTextContent("Murora can't open this file")
+    expect(screen.getByRole('alert')).toHaveTextContent("Mura can't open this file")
     expect(osmdMock.load).not.toHaveBeenCalled()
   })
 

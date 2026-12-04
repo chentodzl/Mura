@@ -3,7 +3,7 @@
 //   pages    the pages found: remove a cover, drag pages into order, add photos
 //   reading  each page goes to the scanner in turn (about 20 s a page)
 //   failed   a page couldn't be read: retake, remove or try again
-//   ready    how many bars came out, and how many Murora is unsure about
+//   ready    how many bars came out, and how many Mura is unsure about
 //
 // The finished score is handed back as a MusicXML File, so the rest of the app
 // opens it like any other MusicXML file.
@@ -55,9 +55,9 @@ function baseName(name: string) {
 
 function prepareError(error: unknown) {
   if (error instanceof PageError && error.kind === 'unreadable-pdf') {
-    return "Murora can't open this PDF. It may be damaged or password-protected."
+    return "Mura can't open this PDF. It may be damaged or password-protected."
   }
-  return "Murora can't open this photo. Try a JPG or PNG photo."
+  return "Mura can't open this photo. Try a JPG or PNG photo."
 }
 
 // If the browser blocks storage (for example in private browsing), scanning still
@@ -130,7 +130,7 @@ export function ScanFlow({
   const finish = useCallback(
     (ordered: Page[]) => {
       const xml = mergePages(ordered.map((page) => results.current.get(page.id)!))
-      // What Murora is unsure about counts after its own fixes (16ths read as 32nds)
+      // What Mura is unsure about counts after its own fixes (16ths read as 32nds)
       const review = startReview(xml)
       setResult({ check: checkScore(review.xml), review })
       setStep('ready')
@@ -461,7 +461,7 @@ export function ScanFlow({
           <span>{timeLeftText(secondsLeft)}</span>
         </div>
         <p className="scan-note">
-          Keep this screen open while Murora reads. Your file is read and then thrown away,
+          Keep this screen open while Mura reads. Your file is read and then thrown away,
           never stored.
         </p>
       </>
@@ -473,10 +473,10 @@ export function ScanFlow({
     const message =
       failure.kind === 'no-music'
         ? photo
-          ? ["Murora couldn't find music on this photo", 'It may be blurry or too dark. Retake it with the page flat and in good light.']
-          : [`Murora couldn't find music on page ${index + 1}`, 'It may be a cover or a page with no music on it.']
+          ? ["Mura couldn't find music on this photo", 'It may be blurry or too dark. Retake it with the page flat and in good light.']
+          : [`Mura couldn't find music on page ${index + 1}`, 'It may be a cover or a page with no music on it.']
         : failure.kind === 'unavailable'
-          ? ["Murora couldn't reach the scanner", 'Check your internet connection, then try again.']
+          ? ["Mura couldn't reach the scanner", 'Check your internet connection, then try again.']
           : [`Something went wrong reading page ${index + 1}`, 'Try again, or remove this page.']
     const retake = failure.kind === 'no-music' && photo
     body = (
@@ -520,7 +520,7 @@ export function ScanFlow({
     )
   } else if (step === 'ready' && result) {
     const { bars, unsure } = result.check
-    // Skipping the review still keeps Murora's own choices (rhythm problems: pitch only)
+    // Skipping the review still keeps Mura's own choices (rhythm problems: pitch only)
     const open = () => onDone(finishReview(result.review, name))
     const review = (scope: ReviewScope) => {
       setResult({ ...result, review: { ...result.review, scope } })
@@ -559,10 +559,10 @@ export function ScanFlow({
         <p className="scan-note">
           {plural(bars, 'bar')} ·{' '}
           {unsure.length === 0 ? (
-            'Murora is sure about every bar.'
+            'Mura is sure about every bar.'
           ) : (
             <>
-              Murora is unsure about <span className="scan-chip">{plural(unsure.length, 'bar')}</span>
+              Mura is unsure about <span className="scan-chip">{plural(unsure.length, 'bar')}</span>
             </>
           )}
         </p>
@@ -593,8 +593,8 @@ export function ScanFlow({
               rhythm.length,
               rhythm.length === 1 ? 'Bar where the notes don’t add up' : 'Bars where the notes don’t add up',
               rhythm.length === 1
-                ? 'Murora probably misread a note’s length. Fix the rhythm in this bar, or Murora will only listen for the pitch in it.'
-                : 'Murora probably misread a note’s length. Fix the rhythm in these bars, or Murora will only listen for the pitch in them.',
+                ? 'Mura probably misread a note’s length. Fix the rhythm in this bar, or Mura will only listen for the pitch in it.'
+                : 'Mura probably misread a note’s length. Fix the rhythm in these bars, or Mura will only listen for the pitch in them.',
             )}
             <button type="button" className="button-link scan-card-link" onClick={() => review('rhythm')}>
               Fix the rhythm
@@ -602,10 +602,10 @@ export function ScanFlow({
           </section>
         )}
         {fixedLeft && (
-          <section className="scan-card" aria-label="Fixed by Murora">
+          <section className="scan-card" aria-label="Fixed by Mura">
             {group(
               fixed.length,
-              `Murora fixed ${plural(fixed.length, 'bar')} itself`,
+              `Mura fixed ${plural(fixed.length, 'bar')} itself`,
               fixed.length === 1
                 ? 'It thinks it misread some note lengths in it.'
                 : 'It thinks it misread some note lengths in them.',

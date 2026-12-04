@@ -2,7 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import type { PageSource } from '../scan/pages'
 import type { ReviewState } from '../review/reviewState'
 
-// Murora's storage in the browser (IndexedDB). Everything stays on this device and is
+// Mura's storage in the browser (IndexedDB). Everything stays on this device and is
 // never uploaded. Files are kept as raw bytes, which every browser's storage handles
 // (older Safari struggles with files).
 
@@ -33,7 +33,7 @@ export type SavedScanPage = {
   bytes: ArrayBuffer
 }
 
-export const db = new Dexie('murora') as Dexie & {
+export const db = new Dexie('mura') as Dexie & {
   openSheet: EntityTable<SavedSheet, 'id'>
   scanProgress: EntityTable<SavedScanProgress, 'id'>
   scanPages: EntityTable<SavedScanPage, 'id'>

@@ -66,7 +66,7 @@ function scaleToPeak(sound: Float32Array, peak: number) {
   return sound.map((s) => (s * peak) / loudest)
 }
 
-// The same filters Murora puts before the pitch reader, with the browser's maths
+// The same filters Mura puts before the pitch reader, with the browser's maths
 // from the Web Audio standard (the Audio EQ Cookbook): the low-pass filters,
 // then a notch at each click's pitch
 export function pitchFilter(sound: Float32Array) {

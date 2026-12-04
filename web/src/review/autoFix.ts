@@ -1,4 +1,4 @@
-// Murora's own fixes for homr's most common misreading: a note read with one beam too
+// Mura's own fixes for homr's most common misreading: a note read with one beam too
 // many (a 16th as a 32nd, an 8th as a 16th). They're tried only on bars whose notes
 // don't add up, and kept only when the whole bar then adds up exactly, so a lucky
 // coincidence can't sneak in. Two rules, tried in turn:
@@ -129,12 +129,12 @@ export function setFixUndone(doc: Document, fix: AutoFix, undone: boolean) {
 
 const NAMES: Partial<Record<Length, string>> = { '32nd': '32nd', '16th': '16th', eighth: '8th' }
 
-/** "Murora changed these 16ths to 8ths so the bar adds up." */
+/** "Mura changed these 16ths to 8ths so the bar adds up." */
 export function fixText(fix: AutoFix): string {
   const kinds = new Set(fix.notes.map((note) => `${note.from ?? '32nd'}>${note.to ?? '16th'}`))
-  if (kinds.size > 1) return 'Murora took a beam off these notes so the bar adds up.'
+  if (kinds.size > 1) return 'Mura took a beam off these notes so the bar adds up.'
   const from = NAMES[fix.notes[0]?.from ?? '32nd']
   const to = NAMES[fix.notes[0]?.to ?? '16th']
-  if (fix.notes.length === 1) return `Murora changed this ${from} to ${to === '8th' ? 'an' : 'a'} ${to} so the bar adds up.`
-  return `Murora changed these ${from}s to ${to}s so the bar adds up.`
+  if (fix.notes.length === 1) return `Mura changed this ${from} to ${to === '8th' ? 'an' : 'a'} ${to} so the bar adds up.`
+  return `Mura changed these ${from}s to ${to}s so the bar adds up.`
 }

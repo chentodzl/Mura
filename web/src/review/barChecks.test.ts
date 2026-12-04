@@ -25,7 +25,7 @@ describe('bar checks', () => {
     writeBarChecks(doc, { piece: 'everything', bars: new Map([[2, 'pitch-only']]) })
     const xml = serializeScore(doc)
     expect(xml).toContain(
-      '<identification><miscellaneous><miscellaneous-field name="murora-piece-check">everything</miscellaneous-field><miscellaneous-field name="murora-bar-checks">2:pitch-only</miscellaneous-field></miscellaneous></identification>',
+      '<identification><miscellaneous><miscellaneous-field name="mura-piece-check">everything</miscellaneous-field><miscellaneous-field name="mura-bar-checks">2:pitch-only</miscellaneous-field></miscellaneous></identification>',
     )
     // After the title, before the part list
     expect(xml.indexOf('<work>')).toBeLessThan(xml.indexOf('<identification>'))
@@ -52,7 +52,7 @@ describe('bar checks', () => {
 
   it('reads the retired "Pitch and tempo" as Pitch only, and drops levels it doesn’t know', () => {
     const doc = parseScore(
-      '<score-partwise><identification><miscellaneous><miscellaneous-field name="murora-piece-check">pitch-and-tempo</miscellaneous-field><miscellaneous-field name="murora-bar-checks">2:pitch-and-tempo 4:skip 6:loud</miscellaneous-field></miscellaneous></identification><part-list/></score-partwise>',
+      '<score-partwise><identification><miscellaneous><miscellaneous-field name="mura-piece-check">pitch-and-tempo</miscellaneous-field><miscellaneous-field name="mura-bar-checks">2:pitch-and-tempo 4:skip 6:loud</miscellaneous-field></miscellaneous></identification><part-list/></score-partwise>',
     )
     expect(readBarChecks(doc)).toEqual({ piece: 'pitch-only', bars: new Map([[2, 'pitch-only'], [4, 'skip']]) })
   })

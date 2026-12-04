@@ -11,15 +11,15 @@ export type ReviewState = {
   items: ReviewItem[]
   done: string[] // ids of items the player has checked
   checks: BarChecks
-  murorasChoice: number[] // bars still at the level Murora picked (labelled "Set by Murora")
+  murasChoice: number[] // bars still at the level Mura picked (labelled "Set by Mura")
   scope?: ReviewScope // the group being stepped through (all items when not set)
-  autoFixed?: AutoFix[] // bars Murora fixed itself, each one undoable
-  // The music as Murora read it, with its own fixes, for "Reset bar". Clef and rest-count
+  autoFixed?: AutoFix[] // bars Mura fixed itself, each one undoable
+  // The music as Mura read it, with its own fixes, for "Reset bar". Clef and rest-count
   // fixes are made to it too, so a reset never undoes them.
   start?: { xml: string; autoFixed: AutoFix[] }
 }
 
-/** Starts checking: Murora first fixes the 16ths read as 32nds that it safely can. */
+/** Starts checking: Mura first fixes the 16ths read as 32nds that it safely can. */
 export function startReview(xml: string): ReviewState {
   const doc = parseScore(xml)
   const autoFixed = fixSixteenths(doc)
@@ -31,7 +31,7 @@ export function startReview(xml: string): ReviewState {
     items,
     done: [],
     checks,
-    murorasChoice: [...checks.bars.keys()],
+    murasChoice: [...checks.bars.keys()],
     autoFixed,
     start: { xml: fixed, autoFixed },
   }

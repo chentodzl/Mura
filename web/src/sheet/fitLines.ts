@@ -1,7 +1,7 @@
 // Keeps each line of the sheet the way the original prints it. OSMD spaces notes
 // more widely than most printed pages, so a crowded line from the original can be
 // too wide for the screen: OSMD then pushes its last bars onto a line of their own.
-// When that happens, Murora first packs the notes closer (same size, less space
+// When that happens, Mura first packs the notes closer (same size, less space
 // between them), and only if that's not enough draws the music a little smaller.
 
 export type FitStep = { spacing: number; addend: number; zoom: number }

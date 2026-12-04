@@ -9,7 +9,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showNote: true,
 }
 
-const KEY = 'murora.settings'
+const KEY = 'mura.settings'
 const listeners = new Set<() => void>()
 let current = loadSettings()
 

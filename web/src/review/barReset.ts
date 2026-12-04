@@ -1,4 +1,4 @@
-// "Reset bar": puts one bar back to how Murora read it when checking started (with
+// "Reset bar": puts one bar back to how Mura read it when checking started (with
 // its own fixes), after the player's changes went wrong. Clef and rest-count fixes
 // are made to that starting copy too, so a reset never undoes them.
 
@@ -9,7 +9,7 @@ const measureText = (doc: Document, partIndex: number, bar: number) => {
   return measure ? new XMLSerializer().serializeToString(measure) : ''
 }
 
-/** Whether the bar is still as Murora read it, in every part. */
+/** Whether the bar is still as Mura read it, in every part. */
 export function barMatches(doc: Document, start: Document, bar: number): boolean {
   return parts(doc).every((_, partIndex) => measureText(doc, partIndex, bar) === measureText(start, partIndex, bar))
 }

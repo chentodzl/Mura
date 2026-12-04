@@ -141,7 +141,7 @@ describe('ReviewScreen', () => {
     expect(heading('Bar 3 · notes don’t add up')).toBeInTheDocument()
     expect(panel().getByText('3 of 4 beats · 1 short')).toBeInTheDocument()
     expect(panel().getByText('Tap and fix the note or rest whose length looks wrong. It may help to compare with the Original.')).toBeInTheDocument()
-    expect(panel().getByText('Until it adds up, Murora only listens for the pitch in this bar.')).toBeInTheDocument()
+    expect(panel().getByText('Until it adds up, Mura only listens for the pitch in this bar.')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Check this bar for:' })).not.toBeInTheDocument()
     expect(json('labels')).toEqual([[3, 'Pitch only']])
 
@@ -151,7 +151,7 @@ describe('ReviewScreen', () => {
     await user.click(panel().getByRole('button', { name: 'Done' }))
     expect(heading('Bar 3 · notes don’t add up')).toBeInTheDocument()
     expect(panel().getByText('✓ 4 of 4 beats')).toBeInTheDocument()
-    expect(panel().getByText('This bar adds up now, so Murora checks it fully.')).toBeInTheDocument()
+    expect(panel().getByText('This bar adds up now, so Mura checks it fully.')).toBeInTheDocument()
     expect(json('labels')).toEqual([])
   })
 
@@ -267,18 +267,18 @@ describe('ReviewScreen', () => {
 
   it('fixes a note’s length, and checks the bar fully once its notes add up', async () => {
     const { user, onDone } = setup()
-    // Bar 3 has one note lasting 3 beats in 4/4; Murora checks it for pitch only
+    // Bar 3 has one note lasting 3 beats in 4/4; Mura checks it for pitch only
     await user.click(screen.getByRole('button', { name: 'tap the note in bar 3' }))
     expect(heading('Note in bar 3: C5')).toBeInTheDocument()
     expect(panel().getByText('3 of 4 beats · 1 short')).toBeInTheDocument()
-    expect(panel().getByText('Murora checks bar 3 for pitch only until its notes add up.')).toBeInTheDocument()
+    expect(panel().getByText('Mura checks bar 3 for pitch only until its notes add up.')).toBeInTheDocument()
     expect(json('labels')).toEqual([[3, 'Pitch only']])
 
     await user.click(panel().getByRole('button', { name: 'Whole note' }))
     expect(panel().getByRole('button', { name: 'Whole note' })).toHaveAttribute('aria-pressed', 'true')
     expect(panel().getByText('✓ 4 of 4 beats')).toBeInTheDocument()
     expect(
-      panel().getByText('Bar 3 adds up now, so Murora checks it like the rest of the piece: Check everything.'),
+      panel().getByText('Bar 3 adds up now, so Mura checks it like the rest of the piece: Check everything.'),
     ).toBeInTheDocument()
     expect(json('labels')).toEqual([])
     expect(json('marks')).toContainEqual([3, 'done']) // checked now, not red, without "Next bar"
@@ -396,7 +396,7 @@ describe('ReviewScreen', () => {
     await user.click(header().getByRole('button', { name: 'Done' }))
     expect(heading('3 items still to check')).toBeInTheDocument()
     expect(
-      screen.getByText('Murora will check every bar fully, except bar 3 for pitch only. You can change any bar later.'),
+      screen.getByText('Mura will check every bar fully, except bar 3 for pitch only. You can change any bar later.'),
     ).toBeInTheDocument()
   })
 
@@ -409,7 +409,7 @@ describe('ReviewScreen', () => {
     await user.click(header().getByRole('button', { name: 'Done' }))
     expect(
       screen.getByText(
-        'Murora will check every bar fully, except 2 bars for pitch only and bar 7, which is skipped. You can change any bar later.',
+        'Mura will check every bar fully, except 2 bars for pitch only and bar 7, which is skipped. You can change any bar later.',
       ),
     ).toBeInTheDocument()
   })
@@ -454,7 +454,7 @@ describe('ReviewScreen', () => {
     expect(state.xml).toContain('<sign>G</sign>')
   })
 
-  it('shows a bar Murora fixed itself, and lets the player undo the fix', async () => {
+  it('shows a bar Mura fixed itself, and lets the player undo the fix', async () => {
     // 2/4 at 8 steps a quarter: bar 2's eight "32nds" fill only 1 beat
     const n = (type: string, duration: number) =>
       `<note><pitch><step>C</step><octave>5</octave></pitch><duration>${duration}</duration><voice>1</voice><type>${type}</type></note>`
@@ -471,21 +471,21 @@ describe('ReviewScreen', () => {
       />,
     )
 
-    expect(heading('Bar 2 · fixed by Murora')).toBeInTheDocument()
+    expect(heading('Bar 2 · fixed by Mura')).toBeInTheDocument()
     expect(panel().getByText('✓ 2 of 2 beats')).toBeInTheDocument()
-    expect(panel().getByText('Murora changed these 32nds to 16ths so the bar adds up.')).toBeInTheDocument()
+    expect(panel().getByText('Mura changed these 32nds to 16ths so the bar adds up.')).toBeInTheDocument()
     expect(json('marks')).toEqual([[2, 'fixed']])
     expect(json('labels')).toEqual([])
 
     await user.click(panel().getByRole('button', { name: 'Undo' }))
     expect(panel().getByText('1 of 2 beats · 1 short')).toBeInTheDocument()
     expect(
-      panel().getByText('Back to how Murora first read it. Until it adds up, Murora only listens for the pitch in this bar.'),
+      panel().getByText('Back to how Mura first read it. Until it adds up, Mura only listens for the pitch in this bar.'),
     ).toBeInTheDocument()
     expect(json('marks')).toEqual([[2, 'unsure']])
     expect(json('labels')).toEqual([[2, 'Pitch only']])
 
-    await user.click(panel().getByRole('button', { name: 'Use Murora’s fix' }))
+    await user.click(panel().getByRole('button', { name: 'Use Mura’s fix' }))
     expect(panel().getByText('✓ 2 of 2 beats')).toBeInTheDocument()
     expect(json('labels')).toEqual([])
 
@@ -493,7 +493,7 @@ describe('ReviewScreen', () => {
     expect(heading('All 1 item checked')).toBeInTheDocument()
   })
 
-  it('offers Reset bar instead of Undo once the player changed a bar Murora fixed', async () => {
+  it('offers Reset bar instead of Undo once the player changed a bar Mura fixed', async () => {
     const n = (type: string, duration: number) =>
       `<note><pitch><step>C</step><octave>5</octave></pitch><duration>${duration}</duration><voice>1</voice><type>${type}</type></note>`
     const eighths = n('eighth', 4).repeat(4)
@@ -511,7 +511,7 @@ describe('ReviewScreen', () => {
     expect(panel().getByText('1¾ of 2 beats · ¼ short')).toBeInTheDocument()
 
     await user.click(panel().getByRole('button', { name: 'Reset bar' }))
-    expect(panel().getByText('✓ 2 of 2 beats')).toBeInTheDocument() // Murora's fix is back
+    expect(panel().getByText('✓ 2 of 2 beats')).toBeInTheDocument() // Mura's fix is back
     expect(panel().getByRole('button', { name: 'Undo' })).toBeInTheDocument()
     expect(panel().queryByRole('button', { name: 'Reset bar' })).not.toBeInTheDocument()
 
@@ -520,7 +520,7 @@ describe('ReviewScreen', () => {
     expect(types).toEqual(Array(8).fill('16th'))
   })
 
-  it('resets a bar the player changed, back to how Murora read it', async () => {
+  it('resets a bar the player changed, back to how Mura read it', async () => {
     const { user, onDone } = setup()
     // Bar 3: one note lasting 3 beats; make it a whole note, then add a note after it
     await user.click(screen.getByRole('button', { name: 'tap the note in bar 3' }))
@@ -530,7 +530,7 @@ describe('ReviewScreen', () => {
     expect(panel().getByText('8 of 4 beats · 4 too long')).toBeInTheDocument()
 
     await user.click(panel().getByRole('button', { name: 'Reset bar' }))
-    // As Murora read it, and checked for pitch only again
+    // As Mura read it, and checked for pitch only again
     await user.click(screen.getByRole('button', { name: 'tap bar 3' }))
     expect(heading('Bar 3 · notes don’t add up')).toBeInTheDocument()
     expect(panel().getByText('3 of 4 beats · 1 short')).toBeInTheDocument()

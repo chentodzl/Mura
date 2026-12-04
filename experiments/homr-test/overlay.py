@@ -4,7 +4,7 @@ Usage:
     .venv/bin/python overlay.py "results_folder/"
 
 homr writes a comment like <!-- imgpos: 284, 384 --> into each note of its
-MusicXML: the note's position on the page image. Murora could use these to
+MusicXML: the note's position on the page image. Mura could use these to
 draw feedback straight onto the player's own PDF or photo. For each page this
 saves <page>_positions.png: a ring and the pitch name at every position, so
 you can see how close they land to the real notes.

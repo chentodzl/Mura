@@ -71,7 +71,7 @@ describe('takeFileName', () => {
   })
 
   it('still has a name when the sheet has none', () => {
-    expect(takeFileName('  ', new Date(2026, 10, 26, 15, 30))).toBe('Murora, Nov 26 15.30.wav')
+    expect(takeFileName('  ', new Date(2026, 10, 26, 15, 30))).toBe('Mura, Nov 26 15.30.wav')
   })
 })
 

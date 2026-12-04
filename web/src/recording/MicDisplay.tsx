@@ -13,7 +13,7 @@ type Props = {
 }
 
 // Sits to the right of Start/Stop, mirroring the beat display on the left, so
-// the player can see Murora is hearing them. While a note sounds it shows the
+// the player can see Mura is hearing them. While a note sounds it shows the
 // note and how in tune it is; between notes it shows the loudness bars.
 export function MicDisplay({ state, level, note }: Props) {
   const bars = useRef<HTMLSpanElement>(null)

@@ -8,7 +8,7 @@ export type ReviewItem =
   | { kind: 'rhythm'; id: string; bars: number[] }
   | { kind: 'clef'; id: string; bars: number[]; part: number; staff: string; found: Clef; usual: Clef }
   | { kind: 'multi-rest'; id: string; bars: number[]; count: number }
-  | { kind: 'fixed'; id: string; bars: number[] } // a bar Murora fixed itself (16ths read as 32nds)
+  | { kind: 'fixed'; id: string; bars: number[] } // a bar Mura fixed itself (16ths read as 32nds)
 
 function restCounts(xml: string): Map<number, number> {
   const counts = new Map<number, number>()
@@ -38,8 +38,8 @@ export function buildItems(xml: string, fixedBars: number[] = []): ReviewItem[] 
 }
 
 /**
- * Murora's own starting settings: bars whose rhythm looks wrong are checked for pitch
- * only (with the rhythm wrong, the tempo Murora would check against is wrong too).
+ * Mura's own starting settings: bars whose rhythm looks wrong are checked for pitch
+ * only (with the rhythm wrong, the tempo Mura would check against is wrong too).
  */
 export function startingChecks(items: ReviewItem[]): BarChecks {
   const bars = new Map<number, Level>()
@@ -49,7 +49,7 @@ export function startingChecks(items: ReviewItem[]): BarChecks {
 
 /**
  * The review's groups: quick checks that matter most (clefs, long rests), rhythm, and
- * the bars Murora fixed itself
+ * the bars Mura fixed itself
  */
 export type ReviewScope = 'important' | 'rhythm' | 'fixed'
 

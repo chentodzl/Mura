@@ -11,9 +11,9 @@ import { clearScan, loadScan, type SavedScan } from './storage/scanProgress'
 
 const steps = ['1. Bring in your music', '2. Play along', '3. See what to fix']
 
-const UNKNOWN_FILE_MESSAGE = "Murora can't open this file. Try a MusicXML file, a PDF or a photo."
+const UNKNOWN_FILE_MESSAGE = "Mura can't open this file. Try a MusicXML file, a PDF or a photo."
 
-// If the browser blocks storage (for example in private browsing), Murora still
+// If the browser blocks storage (for example in private browsing), Mura still
 // works: it just won't remember the sheet (or a scan in progress) after a refresh.
 function ignoreStorageError() {}
 
@@ -161,7 +161,7 @@ function App() {
         <header className="app-header">
           <SettingsPanel />
           <img className="logo" src="/favicon.svg" alt="" />
-          <span className="wordmark">Murora</span>
+          <span className="wordmark">Mura</span>
         </header>
       )}
 
@@ -192,7 +192,7 @@ function App() {
             <h1>
               Practise with a friend <span>who listens.</span>
             </h1>
-            <p className="tagline">Murora listens as you play and shows you what to improve.</p>
+            <p className="tagline">Mura listens as you play and shows you what to improve.</p>
             {openButton('Open sheet music')}
             <p className="file-hint">MusicXML, PDF or photo</p>
             {errorMessage}

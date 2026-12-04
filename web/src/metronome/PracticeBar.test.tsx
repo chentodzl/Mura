@@ -257,7 +257,7 @@ describe('PracticeBar', () => {
       render(<PracticeBar />)
       await pressStart()
 
-      expect(screen.getByRole('dialog', { name: 'Murora needs to hear you play' })).toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: 'Mura needs to hear you play' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Use microphone' })).toHaveFocus()
       expect(mic.getUserMedia).not.toHaveBeenCalled()
       expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument()
@@ -430,7 +430,7 @@ describe('PracticeBar', () => {
       render(<PracticeBar />)
       await pressStart()
 
-      expect(screen.getByRole('dialog', { name: 'The microphone is off for Murora' })).toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: 'The microphone is off for Mura' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument()
       await pressButton('Got it')
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

@@ -1,4 +1,4 @@
-// Stress tests: can Murora still read the note when the metronome is loud?
+// Stress tests: can Mura still read the note when the metronome is loud?
 //
 // During practice the metronome must be loud enough to hear over the sax, and on
 // a laptop its speakers sit a few centimetres from the mic while the sax is a

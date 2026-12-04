@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { HIGHEST_HZ, NoteSmoother, PitchReader } from './pitchReader'
 
 const RATE = 48000
-const SLICE = 1024 // about 21 ms, the slice size Murora reads live
+const SLICE = 1024 // about 21 ms, the slice size Mura reads live
 
 // A sax-like tone: strong overtones on top of the main pitch, which is what
 // trips up simple pitch finders into naming the wrong octave

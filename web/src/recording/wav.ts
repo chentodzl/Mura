@@ -48,7 +48,7 @@ export function sheetNameOf(fileName: string): string {
 // a colon: Mac and Windows don't allow colons in file names.
 export function takeFileName(sheetName: string, playedAt: Date): string {
   // Without characters some devices don't allow in file names
-  const sheet = sheetName.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim() || 'Murora'
+  const sheet = sheetName.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim() || 'Mura'
   const hours = String(playedAt.getHours()).padStart(2, '0')
   const minutes = String(playedAt.getMinutes()).padStart(2, '0')
   return `${sheet}, ${MONTHS[playedAt.getMonth()]} ${playedAt.getDate()} ${hours}.${minutes}.wav`

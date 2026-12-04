@@ -37,7 +37,7 @@ describe('fixSixteenths', () => {
         undone: false,
       },
     ])
-    expect(fixText(fixes[0])).toBe('Murora changed these 32nds to 16ths so the bar adds up.')
+    expect(fixText(fixes[0])).toBe('Mura changed these 32nds to 16ths so the bar adds up.')
     expect(types(doc, 2)).toEqual(Array(8).fill('16th'))
     expect(barAddsUp(doc, 2)).toBe(true)
     // Two beams now, not three
@@ -90,7 +90,7 @@ describe('fixSixteenths: beamed groups lasting half a beat (rule 2)', () => {
     expect(fix.bar).toBe(2)
     expect(types(doc, 2)).toEqual(['eighth', 'eighth', '16th', 'eighth', '16th']) // the one-beat group is left alone
     expect(barAddsUp(doc, 2)).toBe(true)
-    expect(fixText(fix)).toBe('Murora changed these 16ths to 8ths so the bar adds up.')
+    expect(fixText(fix)).toBe('Mura changed these 16ths to 8ths so the bar adds up.')
 
     setFixUndone(doc, fix, true)
     expect(types(doc, 2)).toEqual(['16th', '16th', '16th', 'eighth', '16th'])
@@ -101,7 +101,7 @@ describe('fixSixteenths: beamed groups lasting half a beat (rule 2)', () => {
     const doc = parseScore(score(eighths() + eighths(), eighths() + group, eighths() + eighths()))
     const [fix] = fixSixteenths(doc)
     expect(types(doc, 2)).toEqual(['eighth', 'eighth', 'eighth', '16th', '16th'])
-    expect(fixText(fix)).toBe('Murora took a beam off these notes so the bar adds up.')
+    expect(fixText(fix)).toBe('Mura took a beam off these notes so the bar adds up.')
   })
 
   it('only keeps a fix that makes the bar add up', () => {
@@ -121,7 +121,7 @@ describe('fixSixteenths: beamed groups lasting half a beat (rule 2)', () => {
 
   it('says it changed one note', () => {
     expect(fixText({ bar: 1, notes: [{ part: 0, index: 0, dotted: false, from: '16th', to: 'eighth' }], undone: false })).toBe(
-      'Murora changed this 16th to an 8th so the bar adds up.',
+      'Mura changed this 16th to an 8th so the bar adds up.',
     )
   })
 
@@ -131,18 +131,18 @@ describe('fixSixteenths: beamed groups lasting half a beat (rule 2)', () => {
     const saved = { ...fix, notes: fix.notes.map(({ part, index, dotted }) => ({ part, index, dotted })) }
     setFixUndone(doc, saved, true)
     expect(types(doc, 2)).toEqual(Array(8).fill('32nd'))
-    expect(fixText(saved)).toBe('Murora changed these 32nds to 16ths so the bar adds up.')
+    expect(fixText(saved)).toBe('Mura changed these 32nds to 16ths so the bar adds up.')
   })
 })
 
-describe('startReview with Murora’s fixes', () => {
+describe('startReview with Mura’s fixes', () => {
   it('starts from the fixed music, with each fix to look at and checked fully', () => {
     const state = startReview(score(eighths() + eighths(), group32() + group32(), eighths() + eighths()))
     expect(state.autoFixed?.map((fix) => fix.bar)).toEqual([2])
     expect(state.items).toEqual([{ kind: 'fixed', id: 'fixed-2', bars: [2] }]) // no "doesn't add up" item
     expect(state.checks.bars.has(2)).toBe(false)
     expect(types(parseScore(state.xml), 2)).toEqual(Array(8).fill('16th'))
-    // Kept as the starting copy for "Reset bar", Murora's fix included
+    // Kept as the starting copy for "Reset bar", Mura's fix included
     expect(state.start).toEqual({ xml: state.xml, autoFixed: state.autoFixed })
   })
 

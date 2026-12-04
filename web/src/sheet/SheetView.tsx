@@ -36,7 +36,7 @@ export function SheetView({ file, onReady, onError }: Props) {
       .then(async ({ OpenSheetMusicDisplay }) => {
         if (cancelled) return
         const drawing = new OpenSheetMusicDisplay(container, {
-          autoResize: false, // Murora re-draws itself on a resize, fitting the lines again
+          autoResize: false, // Mura re-draws itself on a resize, fitting the lines again
           backend: 'svg',
           drawTitle: true,
           // Start new lines and pages where the original does (MuseScore's breaks), so
@@ -79,7 +79,7 @@ export function SheetView({ file, onReady, onError }: Props) {
       {status === 'loading' && <p className="sheet-status">Loading sheet music…</p>}
       {status === 'error' && (
         <p className="sheet-status sheet-error" role="alert">
-          Murora couldn't read this file. Check that it's a MusicXML file.
+          Mura couldn't read this file. Check that it's a MusicXML file.
         </p>
       )}
       <div ref={containerRef} data-testid="sheet-music" />
