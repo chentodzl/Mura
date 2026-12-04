@@ -3,13 +3,7 @@
 // them through the same filter maths the browser uses.
 
 import { CLICK_FADE_IN_SECONDS, CLICK_SECONDS } from '../metronome/metronome'
-import {
-  CLICK_NOTCH_Q,
-  CLICK_NOTCHES_HZ,
-  FLAT_FILTER_Q_DB,
-  PITCH_FILTER_HZ,
-  PITCH_FILTER_STAGES,
-} from '../recording/recorder'
+import { pitchFilter as appPitchFilter } from '../pitch/clickFilter'
 
 export const RATE = 48000
 
@@ -66,45 +60,9 @@ function scaleToPeak(sound: Float32Array, peak: number) {
   return sound.map((s) => (s * peak) / loudest)
 }
 
-// The same filters Mura puts before the pitch reader, with the browser's maths
-// from the Web Audio standard (the Audio EQ Cookbook): the low-pass filters,
-// then a notch at each click's pitch
+// The same filters Mura puts before the pitch reader (see pitch/clickFilter.ts)
 export function pitchFilter(sound: Float32Array) {
-  let out = sound
-  for (let stage = 0; stage < PITCH_FILTER_STAGES; stage++) {
-    out = lowpass(out, PITCH_FILTER_HZ, FLAT_FILTER_Q_DB)
-  }
-  for (const hz of CLICK_NOTCHES_HZ) out = notch(out, hz, CLICK_NOTCH_Q)
-  return out
-}
-
-// Web Audio gives a low-pass filter's Q in decibels
-function lowpass(sound: Float32Array, cutoff: number, qDb: number) {
-  const w0 = (2 * Math.PI * cutoff) / RATE
-  const alpha = Math.sin(w0) / (2 * 10 ** (qDb / 20))
-  const cos = Math.cos(w0)
-  return biquad(sound, [(1 - cos) / 2, 1 - cos, (1 - cos) / 2], [1 + alpha, -2 * cos, 1 - alpha])
-}
-
-// ...and a notch's Q as a plain number
-function notch(sound: Float32Array, centre: number, q: number) {
-  const w0 = (2 * Math.PI * centre) / RATE
-  const alpha = Math.sin(w0) / (2 * q)
-  const cos = Math.cos(w0)
-  return biquad(sound, [1, -2 * cos, 1], [1 + alpha, -2 * cos, 1 - alpha])
-}
-
-function biquad(sound: Float32Array, [b0, b1, b2]: number[], [a0, a1, a2]: number[]) {
-  ;[b0, b1, b2, a1, a2] = [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0]
-  const out = new Float32Array(sound.length)
-  let [x1, x2, y1, y2] = [0, 0, 0, 0]
-  for (let i = 0; i < sound.length; i++) {
-    const x = sound[i]
-    const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
-    ;[x2, x1, y2, y1] = [x1, x, y1, y]
-    out[i] = y
-  }
-  return out
+  return appPitchFilter(sound, RATE)
 }
 
 // How much quieter a steady tone comes out of the filter, in dB
@@ -117,4 +75,72 @@ export function filterLossDb(hz: number) {
 
 export function centsBetween(a: number, b: number) {
   return 1200 * Math.log2(a / b)
+}
+
+// One note of a fake phrase. Times in seconds.
+export type PhraseNote = {
+  hz: number
+  start: number
+  length: number
+  peak?: number // default 0.2
+  // How it starts: 'tongue' (from nothing, 5 ms), 'slur' (straight from the note before,
+  // no break), or a soft tongue that only dips the sound by this many dB for 20 ms
+  attack?: 'tongue' | 'slur' | number
+  vibratoCents?: number // the pitch wobbles this far up and down, 5 times a second
+}
+
+const OVERTONES = [1, 0.8, 0.6, 0.45, 0.3, 0.2, 0.12]
+const OVERTONE_SUM = OVERTONES.reduce((a, b) => a + b)
+
+// A fake played phrase, like a sax: slurred notes change pitch with no break in the
+// sound, tongued ones start from nothing. Silence before, between and after.
+export function phrase(notes: PhraseNote[], totalSeconds: number) {
+  const out = new Float32Array(seconds(totalSeconds))
+  const fade = seconds(0.005)
+  const phases = OVERTONES.map(() => 0)
+  notes.forEach((note, n) => {
+    const from = seconds(note.start)
+    const to = Math.min(out.length, seconds(note.start + note.length))
+    const next = notes[n + 1]
+    // Slurred and soft-tongued notes carry straight on from the note before
+    const joinedIn = note.attack !== undefined && note.attack !== 'tongue'
+    const joinedOut = next?.attack !== undefined && next.attack !== 'tongue' && seconds(next.start) <= to
+    const softDip = typeof note.attack === 'number' ? 10 ** (-note.attack / 20) : 1
+    const peak = (note.peak ?? 0.2) / OVERTONE_SUM
+    if (!joinedIn) phases.fill(0)
+    for (let i = from; i < to; i++) {
+      const t = (i - from) / RATE
+      let volume = 1
+      if (typeof note.attack === 'number') {
+        // A 20 ms dip at the start: down, then back up
+        volume = t < 0.02 ? softDip + (1 - softDip) * Math.abs(1 - t / 0.01) : 1
+      } else if (!joinedIn) {
+        volume = Math.min(1, (i - from) / fade)
+      }
+      if (!joinedOut) volume = Math.min(volume, (to - i) / fade)
+      const wobble = note.vibratoCents ? 2 ** ((note.vibratoCents * Math.sin(2 * Math.PI * 5 * t)) / 1200) : 1
+      let sample = 0
+      OVERTONES.forEach((level, k) => {
+        phases[k] += (2 * Math.PI * note.hz * wobble * (k + 1)) / RATE
+        sample += level * Math.sin(phases[k])
+      })
+      out[i] += sample * peak * volume
+    }
+  })
+  return out
+}
+
+// Room noise (a fan, traffic): random hiss at this level, the same every run
+export function roomNoise(length: number, level: number, seed = 1) {
+  let state = seed
+  const random = () => {
+    state = (state * 1664525 + 1013904223) % 4294967296
+    return state / 4294967296
+  }
+  return Float32Array.from({ length }, () => (random() * 2 - 1) * level)
+}
+
+// The sounding pitch (Hz) of a written alto note, as a MIDI number (written C4 = 60)
+export function altoHz(written: number) {
+  return 440 * 2 ** ((written - 9 - 69) / 12)
 }

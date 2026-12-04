@@ -20,8 +20,13 @@ export type HeardNote = {
   cents: number // how far off the nearest note: + is sharp, - is flat, -50 to +50
 }
 
+/** The written note a heard pitch is, as an exact MIDI number (60.25 is C4, 25 cents sharp). */
+export function writtenNumber(hz: number, semitonesUp = ALTO_SAX_SEMITONES): number {
+  return A4_NUMBER + 12 * Math.log2(hz / A4_HZ) + semitonesUp
+}
+
 export function noteFromHz(hz: number, semitonesUp = ALTO_SAX_SEMITONES): HeardNote {
-  const exact = A4_NUMBER + 12 * Math.log2(hz / A4_HZ) + semitonesUp
+  const exact = writtenNumber(hz, semitonesUp)
   const nearest = Math.round(exact)
   return {
     name: NOTE_NAMES[((nearest % 12) + 12) % 12],
