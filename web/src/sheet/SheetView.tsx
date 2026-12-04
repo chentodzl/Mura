@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { beatsPerBar, DEFAULT_BEATS_PER_BAR } from './beatsPerBar'
+import { renderFitted, watchWidth } from './fitLines'
 import { labelPages } from './pageLabels'
 import { applySheetRules } from './sheetRules'
 
@@ -28,27 +29,30 @@ export function SheetView({ file, onReady, onError }: Props) {
 
     let osmd: OpenSheetMusicDisplay | undefined
     let cancelled = false
+    let stopWatching: (() => void) | undefined
 
     // OSMD is large, so it's only downloaded once someone opens a sheet
     import('opensheetmusicdisplay')
       .then(async ({ OpenSheetMusicDisplay }) => {
         if (cancelled) return
-        osmd = new OpenSheetMusicDisplay(container, {
-          autoResize: true, // re-draw when the screen turns or resizes
+        const drawing = new OpenSheetMusicDisplay(container, {
+          autoResize: false, // Murora re-draws itself on a resize, fitting the lines again
           backend: 'svg',
           drawTitle: true,
           // Start new lines and pages where the original does (MuseScore's breaks), so
-          // the sheet looks like the musician's copy. A line too wide for a small
-          // screen still wraps, so nothing is cut off. Pages stay one long scroll,
-          // each with a "Page N" label (redrawn after every resize too).
+          // the sheet looks like the musician's copy. A crowded line is packed tighter
+          // to fit (see fitLines), and only wraps if it still can't. Pages stay one
+          // long scroll, each with a "Page N" label (redrawn after every resize too).
           newSystemFromXML: true,
           newPageFromXML: true,
           onRender: () => labelPages(container),
         })
-        applySheetRules(osmd.EngravingRules)
-        await osmd.load(file, file.name)
+        osmd = drawing
+        applySheetRules(drawing.EngravingRules)
+        await drawing.load(file, file.name)
         if (cancelled) return
-        osmd.render()
+        renderFitted(drawing)
+        stopWatching = watchWidth(container, () => renderFitted(drawing))
         setBeats(beatsPerBar(osmd))
         setStatus('ready')
       })
@@ -60,6 +64,7 @@ export function SheetView({ file, onReady, onError }: Props) {
 
     return () => {
       cancelled = true
+      stopWatching?.()
       osmd?.destroy()
     }
   }, [file])

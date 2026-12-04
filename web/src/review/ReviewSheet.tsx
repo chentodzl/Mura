@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
+import { renderFitted, watchWidth } from '../sheet/fitLines'
 import { labelPages } from '../sheet/pageLabels'
 import { applySheetRules } from '../sheet/sheetRules'
 import { barAt, parseNoteKey, readLayout, type OsmdLike, type SheetLayout } from './osmdLayout'
@@ -57,11 +58,50 @@ export function ReviewSheet({
     setLayout(readLayout(osmdRef.current as unknown as OsmdLike, docRef.current, wrapper))
   }, [])
 
+  // Draws the loaded music with its lines fitted to the original's (see fitLines),
+  // keeping the page where it was. `from` is the tightest step to start at: after an
+  // edit, the one used before, so the drawing doesn't jump between sizes.
+  const fitStep = useRef(0)
+  const fittedWidth = useRef(0)
+  const draw = useCallback(
+    (from: number) => {
+      const osmd = osmdRef.current
+      const container = containerRef.current
+      if (!osmd || !container) return
+      const scrollY = window.scrollY
+      fitStep.current = renderFitted(osmd, from)
+      fittedWidth.current = container.clientWidth
+      window.scrollTo(0, scrollY)
+      measure()
+    },
+    [measure],
+  )
+
+  // Fit the lines again when the screen gets wider or narrower (only while showing:
+  // hidden music is fitted again when it shows, below)
+  const visibleRef = useRef(visible)
+  useEffect(() => {
+    visibleRef.current = visible
+  }, [visible])
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    return watchWidth(container, () => {
+      if (visibleRef.current && drawnXml.current) draw(0)
+    })
+  }, [draw])
+
   // Draw the music, and again after every edit, keeping the page where it was.
   // A fix made while hidden is drawn once the music shows again (OSMD can't lay
   // out music it can't see).
   useEffect(() => {
-    if (!visible || drawnXml.current === xml) return
+    if (!visible) return
+    if (drawnXml.current === xml) {
+      // The screen changed size while the original pages showed
+      const width = containerRef.current?.clientWidth ?? 0
+      if (width && width !== fittedWidth.current) draw(0)
+      return
+    }
     let cancelled = false
     docRef.current = parseScore(xml)
     ;(async () => {
@@ -70,23 +110,19 @@ export function ReviewSheet({
         if (cancelled || !containerRef.current) return
         if (!osmdRef.current) {
           const osmd = new OpenSheetMusicDisplay(containerRef.current, {
-            autoResize: true,
+            autoResize: false, // re-drawn on a resize above, fitting the lines again
             backend: 'svg',
             drawTitle: true,
             newSystemFromXML: true,
             newPageFromXML: true,
-            onRender: measure,
           })
           applySheetRules(osmd.EngravingRules)
           osmdRef.current = osmd
         }
-        const scrollY = window.scrollY
         await osmdRef.current.load(xml)
         if (cancelled) return
-        osmdRef.current.render()
-        window.scrollTo(0, scrollY)
+        draw(fitStep.current)
         drawnXml.current = xml
-        measure()
         setStatus('ready')
       } catch {
         if (!cancelled) setStatus('error')
@@ -95,7 +131,7 @@ export function ReviewSheet({
     return () => {
       cancelled = true
     }
-  }, [xml, visible, measure])
+  }, [xml, visible, draw])
 
   useEffect(() => () => osmdRef.current?.destroy(), [])
 

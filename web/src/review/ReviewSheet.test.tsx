@@ -55,6 +55,32 @@ describe('ReviewSheet', () => {
     expect(osmdMock.create).toHaveBeenCalledTimes(1)
   })
 
+  it('fits the lines again when the screen changes width, but not while hidden', async () => {
+    let width = 800
+    const spy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width)
+    const resize = async (to: number) => {
+      width = to
+      window.dispatchEvent(new Event('resize'))
+      await new Promise((resolve) => setTimeout(resolve, 200))
+    }
+    try {
+      const { rerender, props } = setup()
+      await waitFor(() => expect(osmdMock.render).toHaveBeenCalledTimes(1))
+      expect(osmdMock.create).toHaveBeenCalledWith(expect.objectContaining({ autoResize: false }))
+
+      await resize(600)
+      expect(osmdMock.render).toHaveBeenCalledTimes(2)
+
+      rerender(<ReviewSheet xml={XML} {...props} visible={false} />)
+      await resize(700)
+      expect(osmdMock.render).toHaveBeenCalledTimes(2) // OSMD can't lay out hidden music
+      rerender(<ReviewSheet xml={XML} {...props} visible />)
+      await waitFor(() => expect(osmdMock.render).toHaveBeenCalledTimes(3))
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('keeps its drawing while hidden, so showing it again needs no redraw', async () => {
     const { rerender, props } = setup()
     await waitFor(() => expect(osmdMock.render).toHaveBeenCalledTimes(1))

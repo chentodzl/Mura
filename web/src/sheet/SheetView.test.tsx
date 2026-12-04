@@ -32,6 +32,28 @@ describe('SheetView', () => {
     )
   })
 
+  it('fits the lines again when the screen changes width', async () => {
+    let width = 800
+    const spy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width)
+    try {
+      const { unmount } = render(<SheetView file={file} />)
+      await waitFor(() => expect(osmdMock.render).toHaveBeenCalledTimes(1))
+      expect(osmdMock.create).toHaveBeenCalledWith(expect.objectContaining({ autoResize: false }))
+
+      width = 600
+      window.dispatchEvent(new Event('resize'))
+      await waitFor(() => expect(osmdMock.render).toHaveBeenCalledTimes(2))
+
+      unmount() // stops watching
+      width = 700
+      window.dispatchEvent(new Event('resize'))
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      expect(osmdMock.render).toHaveBeenCalledTimes(2)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('keeps a page turn only a little bigger than a line break, not a paper-sized gap', async () => {
     render(<SheetView file={file} />)
     await waitFor(() => expect(osmdMock.load).toHaveBeenCalled())
