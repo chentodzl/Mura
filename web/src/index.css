@@ -1755,6 +1755,16 @@ a {
   background: var(--color-accent-soft);
 }
 
+.review-edits {
+  margin-top: 0.6rem;
+}
+
+/* Text buttons in a row of icon buttons: same height and border, sized to their words */
+.review-text-button {
+  padding: 0 0.85rem;
+  font-size: 1rem;
+}
+
 .review-divider {
   width: 1px;
   height: 2.25rem;

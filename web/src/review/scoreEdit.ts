@@ -487,3 +487,179 @@ function rebeam(head: Element) {
     }
   }
 }
+
+// ── Adding, removing and swapping notes ──────────────────────────────────────
+// Kept small on purpose: a copy of a note goes right after it, a note or rest can be
+// taken out, and a note can become a rest (or back). Chords and second voices are
+// left as they are.
+
+const duration = (note: Element) => Number(childText(note, 'duration') ?? 0)
+const isMainNote = (note: Element) => !isChordNote(note) && !isGrace(note)
+
+/** A chord's first note and the notes stacked on it (or just the note). */
+function chordOf(note: Element): Element[] {
+  let head = note
+  while (isChordNote(head) && head.previousElementSibling?.tagName === 'note') head = head.previousElementSibling
+  const chord = [head]
+  for (let next = head.nextElementSibling; next?.tagName === 'note' && isChordNote(next); next = next.nextElementSibling) {
+    chord.push(next)
+  }
+  return chord
+}
+
+/** The notes beamed together with this one (its first beam), or just the note. */
+function beamGroupOf(note: Element): Element[] {
+  const voice = voiceOf(note)
+  const notes = children(note.parentElement!, 'note').filter((n) => isMainNote(n) && voiceOf(n) === voice)
+  let group: Element[] = []
+  for (const n of notes) {
+    const beam = firstBeam(n)
+    if (beam === 'begin') group = [n]
+    else if ((beam === 'continue' || beam === 'end') && group.length) group.push(n)
+    else group = [n]
+    if (group.includes(note) && (!beam || beam === 'end')) return group
+  }
+  return [note]
+}
+
+/** Beams a set of notes together again (or leaves a single note with a flag). */
+function regroup(members: Element[]) {
+  for (const note of members) beamsOf(note).forEach((beam) => beam.remove())
+  if (members.length < 2) return
+  members.forEach((note, i) => {
+    const beam = note.ownerDocument.createElement('beam')
+    beam.setAttribute('number', '1')
+    beam.textContent = i === 0 ? 'begin' : i === members.length - 1 ? 'end' : 'continue'
+    insertBefore(note, beam, AFTER_BEAM)
+  })
+  rebeam(members[0])
+}
+
+/** The next voice starts after a <backup> that goes back the length of this one. */
+function moveNextBackup(after: Element, change: number) {
+  for (let next = after.nextElementSibling; next; next = next.nextElementSibling) {
+    if (next.tagName !== 'backup') continue
+    setChildText(next, 'duration', String(Math.max(0, duration(next) + change)))
+    return
+  }
+}
+
+const refOf = (ref: NoteRef, note: Element): NoteRef => ({
+  ...ref,
+  index: children(note.parentElement!, 'note').indexOf(note),
+})
+
+/**
+ * Puts a copy of the note (or rest) right after it, in the same beam group, and
+ * returns where the copy is. The copy has no ties, slurs or tuplet brackets of its own.
+ */
+export function addNoteAfter(doc: Document, ref: NoteRef): NoteRef | null {
+  const note = findNote(doc, ref)
+  if (!note || isGrace(note)) return null
+  const chord = chordOf(note)
+  const head = chord[0]
+  const copy = head.cloneNode(true) as Element
+  for (const tag of ['tie', 'lyric']) children(copy, tag).forEach((element) => element.remove())
+  for (const notations of children(copy, 'notations')) {
+    for (const tag of ['tied', 'slur', 'tuplet']) children(notations, tag).forEach((element) => element.remove())
+    if (notations.children.length === 0) notations.remove()
+  }
+  // A copy of a rest for the whole bar is a plain whole rest, to be shortened
+  const rest = children(copy, 'rest')[0]
+  if (rest?.getAttribute('measure') === 'yes') {
+    rest.removeAttribute('measure')
+    if (!children(copy, 'type')[0]) {
+      const type = doc.createElement('type')
+      type.textContent = 'whole'
+      insertBefore(copy, type, ['dot', ...AFTER_DOT])
+    }
+  }
+  beamsOf(copy).forEach((beam) => beam.remove())
+
+  const group = beamGroupOf(head)
+  chord[chord.length - 1].after(copy)
+  moveNextBackup(copy, duration(copy))
+  if (group.length > 1) regroup([...group.slice(0, group.indexOf(head) + 1), copy, ...group.slice(group.indexOf(head) + 1)])
+  return refOf(ref, copy)
+}
+
+/** Whether the note can be taken out: a bar keeps at least one note or rest. */
+export function canRemoveNote(doc: Document, ref: NoteRef): boolean {
+  const note = findNote(doc, ref)
+  if (!note || isGrace(note)) return false
+  if (chordOf(note).length > 1) return true // one note of a chord
+  return children(note.parentElement!, 'note').filter(isMainNote).length > 1
+}
+
+/**
+ * Takes a note or rest out of its bar. Returns the note to show next (the one before
+ * it, or the first in the bar), or null if it can't be removed.
+ */
+export function removeNote(doc: Document, ref: NoteRef): NoteRef | null {
+  if (!canRemoveNote(doc, ref)) return null
+  const note = findNote(doc, ref)!
+  const chord = chordOf(note)
+  if (chord.length > 1) {
+    // One note of a chord: the next one up takes over as its first note, beams and all
+    if (note === chord[0]) {
+      const next = chord[1]
+      children(next, 'chord').forEach((element) => element.remove())
+      if (!beamsOf(next).length) for (const beam of beamsOf(note)) insertBefore(next, beam.cloneNode(true) as Element, AFTER_BEAM)
+      note.remove()
+      return refOf(ref, next)
+    }
+    note.remove()
+    return refOf(ref, chord[0])
+  }
+  const group = beamGroupOf(note)
+  const mains = children(note.parentElement!, 'note').filter(isMainNote)
+  const before = mains[mains.indexOf(note) - 1]
+  const measure = note.parentElement!
+  moveNextBackup(note, -duration(note))
+  note.remove()
+  if (group.length > 1) regroup(group.filter((n) => n !== note))
+  return refOf(ref, before ?? children(measure, 'note').filter(isMainNote)[0])
+}
+
+/** Whether the note can be swapped for a rest (or back): not part of a chord. */
+export function canSwapRest(doc: Document, ref: NoteRef): boolean {
+  const note = findNote(doc, ref)
+  return Boolean(note) && !isGrace(note!) && chordOf(note!).length === 1
+}
+
+/**
+ * Swaps a note for a rest of the same length, or a rest for a note. A new note takes
+ * the pitch of the note before it in the bar (or after it, or else B4), ready to move.
+ */
+export function swapRest(doc: Document, ref: NoteRef) {
+  if (!canSwapRest(doc, ref)) return
+  const note = findNote(doc, ref)!
+  const pitch = children(note, 'pitch')[0]
+  if (pitch) {
+    const group = beamGroupOf(note)
+    pitch.replaceWith(doc.createElement('rest'))
+    for (const tag of ['accidental', 'tie', 'stem', 'notehead']) children(note, tag).forEach((element) => element.remove())
+    for (const notations of children(note, 'notations')) {
+      children(notations, 'tied').forEach((element) => element.remove())
+      if (notations.children.length === 0) notations.remove()
+    }
+    beamsOf(note).forEach((beam) => beam.remove())
+    if (group.length > 1) regroup(group.filter((n) => n !== note))
+    return
+  }
+  const rest = children(note, 'rest')[0]
+  if (!rest) return
+  const voice = voiceOf(note)
+  const all = children(note.parentElement!, 'note').filter((n) => voiceOf(n) === voice)
+  const at = all.indexOf(note)
+  const near = [...all.slice(0, at).reverse(), ...all.slice(at + 1)].find((n) => children(n, 'pitch')[0])
+  const newPitch = near
+    ? (children(near, 'pitch')[0].cloneNode(true) as Element)
+    : parseScore('<pitch><step>B</step><octave>4</octave></pitch>').documentElement
+  if (rest.getAttribute('measure') === 'yes' && !children(note, 'type')[0]) {
+    const type = doc.createElement('type')
+    type.textContent = 'whole'
+    insertBefore(note, type, ['dot', ...AFTER_DOT])
+  }
+  rest.replaceWith(doc.importNode(newPitch, true))
+}

@@ -15,6 +15,10 @@ import { finishReview, type ReviewState } from './reviewState'
 import { ReviewSheet, type BarMark } from './ReviewSheet'
 import type { Anchor, TopBarReader } from './viewAnchor'
 import {
+  addNoteAfter,
+  barBeats,
+  canRemoveNote,
+  canSwapRest,
   changeClef,
   isRest,
   LENGTHS,
@@ -22,11 +26,12 @@ import {
   noteLength,
   noteName,
   parseScore,
+  removeNote,
   serializeScore,
   setAccidental,
-  barBeats,
   setLength,
   setRestCount,
+  swapRest,
   voiceBeats,
   type Accidental,
   type Length,
@@ -145,18 +150,60 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
 
   // A bar whose level Murora still chooses is checked fully once its notes add up,
   // and for pitch only while they don't
-  function changeLength(ref: NoteRef, length: Length, dotted: boolean) {
+  // A change to a bar's rhythm (a length, an added or removed note). A note added or
+  // removed moves the notes after it along, so Murora's own fix in that bar, which
+  // remembers its notes by position, moves along with them.
+  function editRhythm(bar: number, change: (doc: Document) => { part: number; at: number; by: 1 | -1 } | void) {
     const copy = parseScore(xml)
-    setLength(copy, ref, length, dotted)
+    const shift = change(copy)
     const changed = serializeScore(copy)
     setState((s) => {
-      if (!s.murorasChoice.includes(ref.bar)) return { ...s, xml: changed }
-      const addsUp = !checkScore(changed).unsure.some(({ bar, reasons }) => bar === ref.bar && reasons.includes('rhythm'))
+      const autoFixed = !shift
+        ? s.autoFixed
+        : s.autoFixed?.map((fix) =>
+            fix.bar !== bar
+              ? fix
+              : {
+                  ...fix,
+                  notes: fix.notes.flatMap((n) =>
+                    n.part !== shift.part || n.index < shift.at
+                      ? [n]
+                      : shift.by < 0 && n.index === shift.at
+                        ? []
+                        : [{ ...n, index: n.index + shift.by }],
+                  ),
+                },
+          )
+      if (!s.murorasChoice.includes(bar)) return { ...s, xml: changed, autoFixed }
+      const addsUp = !checkScore(changed).unsure.some((u) => u.bar === bar && u.reasons.includes('rhythm'))
       const bars = new Map(s.checks.bars)
-      if (addsUp) bars.delete(ref.bar)
-      else bars.set(ref.bar, 'pitch-only')
-      return { ...s, xml: changed, checks: { ...s.checks, bars } }
+      if (addsUp) bars.delete(bar)
+      else bars.set(bar, 'pitch-only')
+      return { ...s, xml: changed, autoFixed, checks: { ...s.checks, bars } }
     })
+  }
+
+  function changeLength(ref: NoteRef, length: Length, dotted: boolean) {
+    editRhythm(ref.bar, (d) => setLength(d, ref, length, dotted))
+  }
+
+  // The copy is selected straight away, ready for its pitch and length
+  function addAfter(ref: NoteRef) {
+    let added: NoteRef | null = null
+    editRhythm(ref.bar, (d) => {
+      added = addNoteAfter(d, ref)
+      return added ? { part: ref.part, at: added.index, by: 1 } : undefined
+    })
+    if (added) setNote(added)
+  }
+
+  function remove(ref: NoteRef) {
+    let next: NoteRef | null = null
+    editRhythm(ref.bar, (d) => {
+      next = removeNote(d, ref)
+      return next ? { part: ref.part, at: ref.index, by: -1 } : undefined
+    })
+    setNote(next)
   }
 
   function applyRestCount(item: Extract<ReviewItem, { kind: 'multi-rest' }>, count: number) {
@@ -286,8 +333,8 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
         </div>
         <p className="scan-note">
           {rest
-            ? 'Change how long the rest is. A whole rest fills the bar, whatever the time signature.'
-            : 'Move it up or down a step, add a sharp or flat, or change how long it is.'}
+            ? 'Change how long the rest is (a whole rest fills the bar), add another after it, or turn it into a note.'
+            : 'Change its pitch or length, add a note after it, remove it, or turn it into a rest.'}
         </p>
         {!rest && (
           <div className="review-actions" role="group" aria-label="Pitch">
@@ -314,6 +361,22 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
           >
             <Icon length="quarter" dotted />
           </button>
+        </div>
+        <div className="review-actions review-edits" role="group" aria-label="Notes">
+          <span className="review-row-label">Notes</span>
+          <button type="button" className="review-icon review-text-button" onClick={() => addAfter(note)}>
+            <span aria-hidden="true">+</span> Add after
+          </button>
+          {canSwapRest(doc, note) && (
+            <button type="button" className="review-icon review-text-button" onClick={() => editRhythm(note.bar, (d) => swapRest(d, note))}>
+              {rest ? 'Make it a note' : 'Make it a rest'}
+            </button>
+          )}
+          {canRemoveNote(doc, note) && (
+            <button type="button" className="review-icon review-text-button" onClick={() => remove(note)}>
+              Remove
+            </button>
+          )}
         </div>
         {state.murorasChoice.includes(note.bar) && (
           <p className={`review-level-note${addsUp ? ' is-right' : ''}`}>

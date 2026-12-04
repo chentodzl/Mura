@@ -39,6 +39,9 @@ vi.mock('./ReviewSheet', () => ({
         <button type="button" onClick={() => props.onNoteTap({ part: 0, bar: 8, index: 0 })}>
           tap the rest in bar 8
         </button>
+        <button type="button" onClick={() => props.onNoteTap({ part: 0, bar: 2, index: 0 })}>
+          tap the first note in bar 2
+        </button>
         <output data-testid="marks">{JSON.stringify([...props.marks])}</output>
         <output data-testid="labels">{JSON.stringify([...props.labels])}</output>
         <output data-testid="selected">{JSON.stringify(props.selectedBars)}</output>
@@ -311,6 +314,30 @@ describe('ReviewScreen', () => {
     expect(doc.getElementsByTagName('measure')[7].getElementsByTagName('rest')[0].getAttribute('measure')).toBe('yes')
   })
 
+  it('adds a note after the tapped one, removes it again, and swaps a note for a rest', async () => {
+    const { user, onDone } = setup()
+    // Bar 3: one note lasting 3 beats in 4/4
+    await user.click(screen.getByRole('button', { name: 'tap the note in bar 3' }))
+    await user.click(panel().getByRole('button', { name: 'Add after' }))
+    expect(heading('Note in bar 3: C5')).toBeInTheDocument() // the copy, selected
+    expect(panel().getByText('6 of 4 beats · 2 too long')).toBeInTheDocument()
+
+    await user.click(panel().getByRole('button', { name: 'Remove' }))
+    expect(panel().getByText('3 of 4 beats · 1 short')).toBeInTheDocument()
+    // The last note in a bar can't be removed
+    expect(panel().queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
+
+    await user.click(panel().getByRole('button', { name: 'Make it a rest' }))
+    expect(heading('Rest in bar 3')).toBeInTheDocument()
+    expect(panel().queryByRole('group', { name: 'Pitch' })).not.toBeInTheDocument()
+    await user.click(panel().getByRole('button', { name: 'Make it a note' }))
+    expect(heading('Note in bar 3: B4')).toBeInTheDocument() // no other note to take a pitch from
+
+    await user.click(panel().getByRole('button', { name: 'Done' }))
+    const doc = await finish(user, onDone)
+    expect(doc.getElementsByTagName('measure')[2].getElementsByTagName('note')).toHaveLength(1)
+  })
+
   it('leaves a bar’s level alone when the player chose it', async () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Next bar to check' }))
@@ -434,6 +461,25 @@ describe('ReviewScreen', () => {
 
     await user.click(panel().getByRole('button', { name: 'Next bar' }))
     expect(heading('All 1 item checked')).toBeInTheDocument()
+  })
+
+  it('keeps Murora’s fix undoable after a note in its bar is removed', async () => {
+    const n = (type: string, duration: number) =>
+      `<note><pitch><step>C</step><octave>5</octave></pitch><duration>${duration}</duration><voice>1</voice><type>${type}</type></note>`
+    const eighths = n('eighth', 4).repeat(4)
+    const fixable = `<score-partwise><part-list/><part id="P1"><measure number="1"><attributes><divisions>8</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>${eighths}</measure><measure number="2">${n('32nd', 1).repeat(8)}</measure><measure number="3">${eighths}</measure></part></score-partwise>`
+    const user = userEvent.setup()
+    const onDone = vi.fn()
+    render(<ReviewScreen initial={{ ...startReview(fixable), scope: 'fixed' }} pages={[]} name="Jayden Hard" onBack={vi.fn()} onDone={onDone} />)
+
+    await user.click(screen.getByRole('button', { name: 'tap the first note in bar 2' }))
+    await user.click(panel().getByRole('button', { name: 'Remove' }))
+    await user.click(panel().getByRole('button', { name: 'Done' }))
+    await user.click(panel().getByRole('button', { name: 'Undo' }))
+
+    const doc = await finish(user, onDone)
+    const types = Array.from(doc.getElementsByTagName('measure')[1].getElementsByTagName('type')).map((t) => t.textContent)
+    expect(types).toEqual(Array(7).fill('32nd')) // the seven notes left, each put back
   })
 
   it('shows the original page with the unsure bars marked', async () => {
