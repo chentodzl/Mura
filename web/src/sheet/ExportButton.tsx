@@ -87,7 +87,7 @@ export function ExportButton({ file }: { file: File }) {
       <button
         ref={buttonRef}
         type="button"
-        className={`export-icon${open ? ' is-open' : ''}`}
+        className={`icon-button${open ? ' is-open' : ''}`}
         aria-label="Export"
         title="Export"
         aria-expanded={open}

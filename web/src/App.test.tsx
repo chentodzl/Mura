@@ -101,6 +101,8 @@ describe('App', () => {
     expect(topBar.getByRole('button', { name: 'Close' })).toBeInTheDocument()
     expect(topBar.getByRole('heading', { name: 'scale.musicxml' })).toBeInTheDocument()
     const openAnother = topBar.getByRole('button', { name: 'Open another' })
+    expect(openAnother).toHaveTextContent('') // a folder icon, named for screen readers
+    expect(openAnother).toHaveAttribute('title', 'Open another')
 
     const click = vi.spyOn(fileInput(), 'click')
     await user.click(openAnother)

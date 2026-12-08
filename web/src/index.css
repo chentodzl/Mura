@@ -204,7 +204,7 @@ a {
 }
 
 .sheet-header .button-link {
-  white-space: nowrap; /* keep "Open another" on one line; the file name shrinks instead */
+  white-space: nowrap; /* keep each button on one line; the file name shrinks instead */
 }
 
 .sheet-header > :first-child {
@@ -1910,12 +1910,9 @@ a {
   min-width: 14rem;
 }
 
-/* Export in the practice page's top bar (sheet/ExportButton.tsx): a small panel drops
-   down from the bar's right edge (placed against the sticky bar, not the button, so it
-   stays on screen on phones too) */
-/* Export is a download icon, round like the settings gear, in the red of the text
-   buttons beside it */
-.export-icon {
+/* Icon buttons in the sheet page's top bar (Export, Open another): round like the
+   settings gear, in the red of the text buttons beside them */
+.icon-button {
   display: grid;
   place-items: center;
   width: 2.75rem; /* big enough to hit with a finger */
@@ -1927,16 +1924,19 @@ a {
   cursor: pointer;
 }
 
-.export-icon:hover,
-.export-icon.is-open {
+.icon-button:hover,
+.icon-button.is-open {
   background: var(--color-accent-soft);
 }
 
-.export-icon:focus-visible {
+.icon-button:focus-visible {
   outline: 3px solid var(--color-text);
   outline-offset: 2px;
 }
 
+/* Export in the practice page's top bar (sheet/ExportButton.tsx): a small panel drops
+   down from the bar's right edge (placed against the sticky bar, not the button, so it
+   stays on screen on phones too) */
 .export-panel {
   position: absolute;
   top: 100%;
