@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { INSTRUMENTS, isInstrument } from '../pitch/instruments'
 import { changeSettings, useSettings } from './settings'
 
 // A settings drawer that slides in from the left. It starts closed every time
@@ -75,10 +76,19 @@ export function SettingsPanel() {
 
             <label className="settings-row">
               <span>Instrument</span>
-              <select defaultValue="alto">
-                <option value="alto">Alto saxophone</option>
+              <select
+                value={settings.instrument}
+                onChange={(event) => {
+                  if (isInstrument(event.target.value)) changeSettings({ instrument: event.target.value })
+                }}
+              >
+                {Object.entries(INSTRUMENTS).map(([value, info]) => (
+                  <option key={value} value={value}>
+                    {info.name}
+                  </option>
+                ))}
               </select>
-              <small>More saxophones are coming later.</small>
+              <small>Mura names each note as it’s written for this saxophone.</small>
             </label>
 
             <label className="settings-row settings-switch">

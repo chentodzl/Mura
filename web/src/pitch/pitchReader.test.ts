@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { HIGHEST_HZ, NoteSmoother, PitchReader } from './pitchReader'
+import { INSTRUMENTS } from './instruments'
+import { NoteSmoother, PitchReader } from './pitchReader'
 
 const RATE = 48000
 const SLICE = 1024 // about 21 ms, the slice size Mura reads live
@@ -62,7 +63,7 @@ describe('PitchReader', () => {
   it('ignores a metronome click left over above the sax range', () => {
     const click = new Float32Array(SLICE)
     for (let i = 0; i < SLICE; i++) click[i] = 0.3 * Math.sin((2 * Math.PI * 2500 * i) / RATE)
-    expect(2500).toBeGreaterThan(HIGHEST_HZ)
+    expect(2500).toBeGreaterThan(INSTRUMENTS.alto.highestHz)
     expect(reader.read(click, RATE)).toBeNull()
   })
 
@@ -112,5 +113,21 @@ describe('NoteSmoother', () => {
     smoother.update(466.16, 0)
     expect(smoother.update(null, 100)?.name).toBe('G')
     expect(smoother.update(null, 200)).toBeNull()
+  })
+})
+
+describe('tenor sax', () => {
+  // Low B♭ on a tenor sounds at about 104 Hz, below the alto's lowest note
+  const lowBb = 103.83
+
+  it('reads the tenor’s low B♭, which is out of the alto’s range', () => {
+    const found = new PitchReader(SLICE, 'tenor').read(saxLikeTone(lowBb, SLICE * 2).subarray(0, SLICE), RATE)
+    expect(Math.abs(centsBetween(found!, lowBb))).toBeLessThan(2)
+    expect(new PitchReader(SLICE, 'alto').read(saxLikeTone(lowBb), RATE)).toBeNull()
+  })
+
+  it('names the written note: a sounding B♭ is a written C on tenor', () => {
+    expect(new NoteSmoother('tenor').update(233.08, 0)).toEqual({ name: 'C', cents: 0 })
+    expect(new NoteSmoother('alto').update(233.08, 0)).toEqual({ name: 'G', cents: 0 })
   })
 })

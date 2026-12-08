@@ -16,8 +16,9 @@
 
 import { PitchDetector } from 'pitchy'
 import { pitchFilter } from '../pitch/clickFilter'
+import { DEFAULT_INSTRUMENT, INSTRUMENTS, type Instrument } from '../pitch/instruments'
 import { writtenNumber } from '../pitch/notes'
-import { HIGHEST_HZ, LOWEST_HZ, MIN_CLARITY } from '../pitch/pitchReader'
+import { MIN_CLARITY } from '../pitch/pitchReader'
 import { PITCH_SLICE_LENGTH, type Recording } from '../recording/recorder'
 
 export type PlayedNote = {
@@ -25,7 +26,7 @@ export type PlayedNote = {
   // delay (see micDelay.ts) still needs taking off before comparing with the beat.
   start: number
   end: number
-  pitch: number // the written note (an alto sounds 9 semitones lower), as a MIDI number
+  pitch: number // the written note (an alto sounds 9 semitones lower, a tenor 14), as a MIDI number
   cents: number // how far off that note on average: + is sharp, - is flat
 }
 
@@ -165,12 +166,19 @@ function notesByPitch(pitchOf: (reading: number) => number | null, from: number,
   return notes
 }
 
-/**
- * Finds the notes in a take.
- * quietUntil: when the get-ready pause ended (the first click), on the audio clock,
- * to measure the room. Without it, the quietest moments of the take are used.
- */
-export function findPlayedNotes(recording: Recording, quietUntil?: number): Listened {
+export type ListenOptions = {
+  // When the get-ready pause ended (the first click), on the audio clock, to measure
+  // the room. Without it, the quietest moments of the take are used.
+  quietUntil?: number
+  instrument?: Instrument // alto if not given
+}
+
+/** Finds the notes in a take. */
+export function findPlayedNotes(
+  recording: Recording,
+  { quietUntil, instrument = DEFAULT_INSTRUMENT }: ListenOptions = {},
+): Listened {
+  const { semitonesUp, lowestHz, highestHz } = INSTRUMENTS[instrument]
   const rate = recording.sampleRate
   const step = Math.max(1, Math.round(TUNING.stepSeconds * rate))
   const sound = pitchFilter(recording.samples, rate)
@@ -186,8 +194,8 @@ export function findPlayedNotes(recording: Recording, quietUntil?: number): List
     const centre = reading * step
     if (centre < half || centre + half > sound.length) return null
     const [hz, clarity] = detector.findPitch(sound.subarray(centre - half, centre + half), rate)
-    if (clarity < MIN_CLARITY || hz < LOWEST_HZ || hz > HIGHEST_HZ) return null
-    return writtenNumber(hz)
+    if (clarity < MIN_CLARITY || hz < lowestHz || hz > highestHz) return null
+    return writtenNumber(hz, semitonesUp)
   }
 
   const notes: PlayedNote[] = []

@@ -1,11 +1,14 @@
 import { useSyncExternalStore } from 'react'
+import { DEFAULT_INSTRUMENT, isInstrument, type Instrument } from '../pitch/instruments'
 
 // The player's settings, remembered in this browser between visits
 export type Settings = {
+  instrument: Instrument // which saxophone, so heard notes are named as written
   showNote: boolean // show the note being played, and how in tune it is
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  instrument: DEFAULT_INSTRUMENT,
   showNote: true,
 }
 
@@ -19,6 +22,7 @@ export function loadSettings(): Settings {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>
     // Only known settings of the right type: an old or broken save can't break the app
     return {
+      instrument: isInstrument(saved.instrument) ? saved.instrument : DEFAULT_SETTINGS.instrument,
       showNote: typeof saved.showNote === 'boolean' ? saved.showNote : DEFAULT_SETTINGS.showNote,
     }
   } catch {

@@ -1,8 +1,10 @@
 // Turning a heard pitch (Hz) into the note the player reads on the sheet
 
+import { INSTRUMENTS } from './instruments'
+
 // An alto sax is in E♭: a written C sounds as the E♭ a major sixth lower.
-// So the written note is 9 semitones above the sounding one (see PLAN.md).
-export const ALTO_SAX_SEMITONES = 9
+// So the written note is 9 semitones above the sounding one (see instruments.ts).
+export const ALTO_SAX_SEMITONES = INSTRUMENTS.alto.semitonesUp
 
 // Within this many cents of the note counts as in tune. Leeway for vibrato and
 // normal playing (a listener rarely hears less than about 5 cents).

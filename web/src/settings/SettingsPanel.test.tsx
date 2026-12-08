@@ -36,6 +36,18 @@ describe('SettingsPanel', () => {
     )
   })
 
+  it('switches to tenor saxophone, and remembers it', async () => {
+    const user = await renderOpen()
+    const instrument = screen.getByRole('combobox', { name: /instrument/i })
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Alto saxophone',
+      'Tenor saxophone',
+    ])
+    await user.selectOptions(instrument, 'Tenor saxophone')
+    expect(instrument).toHaveDisplayValue('Tenor saxophone')
+    expect(getSettings().instrument).toBe('tenor')
+  })
+
   it('closes with the close button and puts focus back on the gear', async () => {
     const user = await renderOpen()
     await user.click(screen.getByRole('button', { name: 'Close settings' }))

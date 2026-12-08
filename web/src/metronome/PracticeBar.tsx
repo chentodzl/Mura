@@ -5,6 +5,7 @@ import { TakeDisplay, type LastTake } from '../recording/TakeDisplay'
 import { encodeWav, takeFileName } from '../recording/wav'
 import { micExplained, openMicrophone, rememberMicExplained } from '../recording/microphone'
 import { PITCH_SLICE_LENGTH, Recorder, type Recording } from '../recording/recorder'
+import type { Instrument } from '../pitch/instruments'
 import { NoteSmoother, PitchReader } from '../pitch/pitchReader'
 import { useSettings } from '../settings/settings'
 import { Metronome, type Beat } from './metronome'
@@ -59,8 +60,8 @@ export function PracticeBar({ beatsPerBar = 4, sheetName = 'Mura', onTake }: Pro
   const metronomeRef = useRef<Metronome | null>(null)
   const recorderRef = useRef<Recorder | null>(null)
   // Finds the note in the mic's sound; made fresh for each run
-  const pitchRef = useRef<{ reader: PitchReader; smoother: NoteSmoother } | null>(null)
-  const { showNote } = useSettings()
+  const pitchRef = useRef<{ reader: PitchReader; smoother: NoteSmoother; instrument: Instrument } | null>(null)
+  const { showNote, instrument } = useSettings()
   const musicStartRef = useRef(0)
   const startedAtRef = useRef<Date | null>(null) // when this run started, to name its take
   // Only the last take is kept, in memory: Start replaces it, closing the sheet forgets it
@@ -93,10 +94,17 @@ export function PracticeBar({ beatsPerBar = 4, sheetName = 'Mura', onTake }: Pro
   const heardNote = useCallback(() => {
     const recorder = recorderRef.current
     if (!recorder) return null
-    pitchRef.current ??= { reader: new PitchReader(PITCH_SLICE_LENGTH), smoother: new NoteSmoother() }
+    // A new instrument (changed in the settings) gets a fresh reader for its range
+    if (pitchRef.current?.instrument !== instrument) {
+      pitchRef.current = {
+        reader: new PitchReader(PITCH_SLICE_LENGTH, instrument),
+        smoother: new NoteSmoother(instrument),
+        instrument,
+      }
+    }
     const hz = pitchRef.current.reader.read(recorder.pitchSound(), recorder.sampleRate)
     return pitchRef.current.smoother.update(hz, performance.now())
-  }, [])
+  }, [instrument])
   const closeDialog = useCallback(() => setDialog(null), [])
 
   function changeTempo(bpm: number) {
