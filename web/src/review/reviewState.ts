@@ -42,10 +42,13 @@ export function startReview(xml: string): ReviewState {
  * carries on from it (every fix, Mura's own fixes and how Mura first read it, for
  * Reset bar), looking at every item rather than the group last stepped through. A
  * sheet without it starts from its music: its bar levels, and its bars whose notes
- * still don't add up; there, Reset bar goes back to how the bar was before editing.
+ * still don't add up. Without how Mura first read it, Reset bar goes back to how the
+ * bar was before editing.
  */
 export function editReview(xml: string, saved?: ReviewState): ReviewState {
-  if (saved) return { ...saved, scope: undefined }
+  // Checking saved without how Mura first read it (before that was kept) still gets a
+  // Reset bar: back to how the bar was before editing
+  if (saved) return { ...saved, scope: undefined, start: saved.start ?? { xml: saved.xml, autoFixed: saved.autoFixed ?? [] } }
   const checks = readBarChecks(parseScore(xml))
   const items = buildItems(xml).filter((item) => item.kind === 'rhythm')
   // A bar still checked for pitch only because its notes don't add up was most likely

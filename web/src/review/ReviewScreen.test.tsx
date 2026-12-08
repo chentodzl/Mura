@@ -695,6 +695,11 @@ describe('editReview', () => {
     expect(state.scope).toBeUndefined()
   })
 
+  it('gives saved checking without how Mura first read it a point to reset to', () => {
+    const { start: _start, ...saved } = startReview(XML)
+    expect(editReview(saved.xml, saved).start).toEqual({ xml: saved.xml, autoFixed: saved.autoFixed })
+  })
+
   it('starts from the music alone for a sheet saved without its checking', async () => {
     const file = finishReview(startReview(XML), 'Jayden Normal')
     const state = editReview(await file.text())
