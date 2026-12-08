@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { sheetNameOf } from '../recording/wav'
 import { EXTENSION, exportName } from './exportName'
+import { useBarPanel } from './useBarPanel'
 
 // Export in the practice page's top bar: saves the music as it is now, with all the
 // player's fixes, as a MusicXML file. Opening that file in Mura again skips scanning
@@ -55,25 +56,11 @@ export function ExportButton({ file }: { file: File }) {
     setSaved(fileName)
   }
 
-  // While open: start in the name box, and close on Escape or a tap anywhere else
+  useBarPanel(open, setOpen, wrapRef, buttonRef)
+
+  // Start in the name box
   useEffect(() => {
-    if (!open) return
-    inputRef.current?.select()
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setOpen(false)
-        buttonRef.current?.focus()
-      }
-    }
-    function onPointer(event: PointerEvent) {
-      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    document.addEventListener('pointerdown', onPointer)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.removeEventListener('pointerdown', onPointer)
-    }
+    if (open) inputRef.current?.select()
   }, [open])
 
   useEffect(() => {
@@ -83,7 +70,7 @@ export function ExportButton({ file }: { file: File }) {
   }, [saved])
 
   return (
-    <div className="export" ref={wrapRef}>
+    <div ref={wrapRef}>
       <button
         ref={buttonRef}
         type="button"
@@ -108,7 +95,7 @@ export function ExportButton({ file }: { file: File }) {
 
       {open && (
         <form
-          className="export-panel"
+          className="bar-panel"
           role="dialog"
           aria-label="Save as a music file"
           onSubmit={(event) => {

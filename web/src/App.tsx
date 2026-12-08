@@ -6,6 +6,7 @@ import { sheetNameOf } from './recording/wav'
 import type { SheetInfo } from './sheet/SheetView'
 import { PracticeSheet } from './sheet/PracticeSheet'
 import { ExportButton } from './sheet/ExportButton'
+import { CloseButton } from './sheet/CloseButton'
 import { DEFAULT_BEATS_PER_BAR } from './sheet/beatsPerBar'
 import { ScanFlow } from './scan/ScanFlow'
 import { ReviewScreen } from './review/ReviewScreen'
@@ -189,25 +190,8 @@ function App() {
         <header className="app-header sheet-header">
           <div className="header-left">
             <SettingsPanel />
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Close"
-              title="Close"
-              onClick={closeSheet}
-            >
-              {/* A cross */}
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                <path
-                  d="M18 6 6 18M6 6l12 12"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
+            {/* Scanned music asks first: its scan and fixes would be lost */}
+            <CloseButton warn={pages.length > 0} onClose={closeSheet} />
           </div>
           <h1 className="file-name" title={file.name}>
             {file.name}

@@ -283,6 +283,23 @@ describe('App', () => {
       expect((await loadOpenSheet())?.pages).toHaveLength(1)
     })
 
+    it('asks before closing a scanned sheet, then forgets it', async () => {
+      await renderApp()
+      const user = await openFile(new File(['%PDF'], 'Aurora.pdf'))
+      await user.click(await screen.findByRole('button', { name: 'Read the music' }))
+      await user.click(await screen.findByRole('button', { name: /start practising/i }))
+      await waitFor(async () => expect(await loadOpenSheet()).not.toBeNull())
+
+      await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Close' }))
+      const warning = screen.getByRole('alertdialog', { name: 'Close this sheet?' })
+      expect(screen.getByRole('heading', { name: 'Aurora.musicxml' })).toBeInTheDocument()
+
+      await user.click(within(warning).getByRole('button', { name: 'Close' }))
+
+      expect(screen.getByRole('button', { name: 'Open sheet music' })).toBeInTheDocument()
+      await waitFor(async () => expect(await loadOpenSheet()).toBeNull())
+    })
+
     it('goes back to practising from Cancel', async () => {
       await renderApp()
       const user = await openFile(new File(['%PDF'], 'Aurora.pdf'))

@@ -1934,10 +1934,10 @@ a {
   outline-offset: 2px;
 }
 
-/* Export in the practice page's top bar (sheet/ExportButton.tsx): a small panel drops
-   down from the bar's right edge (placed against the sticky bar, not the button, so it
-   stays on screen on phones too) */
-.export-panel {
+/* Panels that drop down from the sheet page's top bar (Export, and Close's warning):
+   placed against the sticky bar, not the button, so they stay on screen on phones too.
+   Export's hangs from the bar's right edge, Close's from its left. */
+.bar-panel {
   position: absolute;
   top: 100%;
   right: 1rem;
@@ -1951,7 +1951,12 @@ a {
   white-space: normal;
 }
 
-.export-panel .scan-note {
+.bar-panel.is-left {
+  right: auto;
+  left: 1rem;
+}
+
+.bar-panel .scan-note {
   margin-bottom: 0.75rem;
   font-size: 0.95rem;
 }
@@ -1991,12 +1996,12 @@ a {
   color: var(--color-wrong);
 }
 
-.export-panel .review-actions--end {
+.bar-panel .review-actions--end {
   margin-top: 0.9rem;
 }
 
 /* Compact, like buttons in the other panels */
-.export-panel .button {
+.bar-panel .button {
   min-height: 2.75rem;
   padding: 0.45rem 1.1rem;
   font-size: 1rem;
