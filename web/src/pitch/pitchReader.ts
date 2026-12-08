@@ -8,6 +8,22 @@ export const MIN_CLARITY = 0.9
 // Quieter than this is treated as silence (0 dB is as loud as the mic goes)
 const MIN_VOLUME_DB = -50
 
+// How pitchy picks between the real note and the octave above it. It takes the first
+// (highest) candidate that scores at least this share of the best one. On low notes,
+// tenor especially, the octave above often scores about 0.9 of the real note, so with
+// pitchy's own 0.9 a long low F flickered up to the F above and back. A higher share
+// only lets the octave above win when it's nearly as strong as the real note.
+// Tried on the tenor recordings from 0.9 to 0.99: 0.97 cut the most false notes
+// without missing real ones (see feedback/realTakes.test.ts).
+export const OCTAVE_CHOICE = 0.97
+
+/** A pitchy detector set up the way Mura reads pitch, live and after a take. */
+export function createDetector(sliceLength: number): PitchDetector<Float32Array> {
+  const detector = PitchDetector.forFloat32Array(sliceLength)
+  detector.clarityThreshold = OCTAVE_CHOICE
+  return detector
+}
+
 // Finds the pitch in one short slice of sound, with pitchy (McLeod Pitch Method)
 export class PitchReader {
   private readonly detector: PitchDetector<Float32Array>
@@ -15,7 +31,7 @@ export class PitchReader {
   private readonly highestHz: number
 
   constructor(sliceLength: number, instrument: Instrument = DEFAULT_INSTRUMENT) {
-    this.detector = PitchDetector.forFloat32Array(sliceLength)
+    this.detector = createDetector(sliceLength)
     this.detector.minVolumeDecibels = MIN_VOLUME_DB
     ;({ lowestHz: this.lowestHz, highestHz: this.highestHz } = INSTRUMENTS[instrument])
   }

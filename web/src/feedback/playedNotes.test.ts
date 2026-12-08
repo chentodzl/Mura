@@ -15,7 +15,7 @@ import {
   withEcho,
   type PhraseNote,
 } from '../test/soundLab'
-import { findPlayedNotes, type PlayedNote } from './playedNotes'
+import { findPlayedNotes, joinOctaveSlips, type PlayedNote } from './playedNotes'
 
 // The take's first sample is at 10 s on the audio clock; the first second is the
 // get-ready pause, so the room can be measured
@@ -165,5 +165,53 @@ describe('findPlayedNotes', () => {
     it('works without a get-ready pause, using the quietest moments instead', () => {
       expectFound(findPlayedNotes(take(play(played))).notes, played, written)
     })
+  })
+})
+
+describe('joinOctaveSlips', () => {
+  const note = (pitch: number, start: number, end: number): PlayedNote => ({ pitch, start, end, cents: 0 })
+
+  it('makes F4, F5, F4 running into each other one F4', () => {
+    expect(joinOctaveSlips([note(65, 1, 1.5), note(77, 1.5, 1.65), note(65, 1.65, 2)])).toEqual([note(65, 1, 2)])
+  })
+
+  it('handles several flickers in one long note', () => {
+    const flickers = [note(65, 1, 1.3), note(77, 1.3, 1.4), note(65, 1.4, 1.7), note(77, 1.7, 1.8), note(65, 1.8, 2)]
+    expect(joinOctaveSlips(flickers)).toEqual([note(65, 1, 2)])
+  })
+
+  it('joins a very short octave slip at a note’s start into that note', () => {
+    expect(joinOctaveSlips([note(72, 1, 1.4), note(62, 1.4, 1.45), note(74, 1.45, 2)])).toEqual([
+      note(72, 1, 1.4),
+      note(74, 1.4, 2),
+    ])
+  })
+
+  it('joins a very short octave slip at a note’s end into that note', () => {
+    expect(joinOctaveSlips([note(74, 1, 1.5), note(62, 1.5, 1.55), note(72, 1.55, 2)])).toEqual([
+      note(74, 1, 1.55),
+      note(72, 1.55, 2),
+    ])
+  })
+
+  it('keeps real octave leaps', () => {
+    const leaps = [note(65, 1, 1.25), note(77, 1.25, 1.5), note(65, 1.5, 1.75)] // 8th notes at 120 BPM
+    expect(joinOctaveSlips(leaps)).toEqual(leaps)
+  })
+
+  it('keeps a short octave note that’s tongued, not run into', () => {
+    const tongued = [note(65, 1, 1.4), note(77, 1.43, 1.48), note(65, 1.51, 2)]
+    expect(joinOctaveSlips(tongued)).toEqual(tongued)
+  })
+
+  it('keeps short notes that aren’t an octave apart', () => {
+    const grace = [note(62, 1, 1.05), note(64, 1.05, 1.5)]
+    expect(joinOctaveSlips(grace)).toEqual(grace)
+  })
+
+  it('doesn’t change the list it was given', () => {
+    const found = [note(62, 1.4, 1.45), note(74, 1.45, 2)]
+    joinOctaveSlips(found)
+    expect(found[1].start).toBe(1.45)
   })
 })

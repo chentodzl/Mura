@@ -7,8 +7,9 @@
 //
 // Timing isn't checked yet (that needs matching, the next step): only that the notes
 // found follow the sheet's notes in order. The scans have their own mistakes (Jayden
-// Normal's first bars are in the wrong clef), so 100% isn't expected. The limits are
-// today's results, so tuning can only make them better.
+// Normal's first bars are in the wrong clef, and homr doesn't read Hard's trill), so
+// 100% isn't expected. The limits are today's results, so tuning can only make them
+// better. Results before fixing octave slips (2026-12-08): Normal 84% / 87%, Hard 76% / 91%.
 //
 // Jayden Hard.wav has 2 seconds cut out near the start (2.6–4.7 s): a C5 and an E4
 // played before the music, which aren't on the sheet.
@@ -52,8 +53,8 @@ const cases = [
   // name, least share of played notes on the sheet, least share of the sheet played
   // (Simple's recording only covers part of the piece)
   ['Jayden Simple', 0.95, 0.45],
-  ['Jayden Normal', 0.8, 0.85],
-  ['Jayden Hard', 0.74, 0.88],
+  ['Jayden Normal', 0.9, 0.87],
+  ['Jayden Hard', 0.83, 0.9],
 ] as const
 
 describe.runIf(existsSync(TAKES) && existsSync(SHEETS))('real tenor sax takes', () => {

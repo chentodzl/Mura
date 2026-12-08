@@ -14,11 +14,10 @@
 //    - the pitch moves to a new note and stays there (slurs).
 // How a note was started (slurred, tongued, accented) isn't judged.
 
-import { PitchDetector } from 'pitchy'
 import { pitchFilter } from '../pitch/clickFilter'
 import { DEFAULT_INSTRUMENT, INSTRUMENTS, type Instrument } from '../pitch/instruments'
 import { writtenNumber } from '../pitch/notes'
-import { MIN_CLARITY } from '../pitch/pitchReader'
+import { createDetector, MIN_CLARITY } from '../pitch/pitchReader'
 import { PITCH_SLICE_LENGTH, type Recording } from '../recording/recorder'
 
 export type PlayedNote = {
@@ -48,7 +47,13 @@ export const TUNING = {
   longestUnclearSeconds: 0.06, // no clear pitch for longer than this ends the note
   shortestNoteSeconds: 0.04, // shorter is a squeak or a slip, not a note
   roomMeasureSkipSeconds: 0.25, // the mic's first moment isn't the room yet
+  // Octave slips that get past the pitch reader (see joinOctaveSlips):
+  octaveBlipSeconds: 0.07, // shorter than this, an octave off the note it runs into, is that note
+  octaveFlickerSeconds: 0.2, // shorter than this, an octave off the same note on both sides, is that note
 }
+
+// Notes closer than this count as running straight into each other (no tongue or gap)
+const JOINED_SECONDS = 0.015
 
 // The share of quietest readings used for the room when there's no get-ready pause
 const ROOM_PERCENTILE = 0.1
@@ -173,6 +178,46 @@ export type ListenOptions = {
   instrument?: Instrument // alto if not given
 }
 
+function isOctaveApart(a: PlayedNote, b: PlayedNote) {
+  return Math.abs(a.pitch - b.pitch) === 12
+}
+
+function joined(first: PlayedNote, second: PlayedNote) {
+  return second.start - first.end <= JOINED_SECONDS
+}
+
+/**
+ * Joins octave slips back into the note they belong to. A low note sometimes reads an
+ * octave too high for a moment, and a note's very start can read an octave off before
+ * it settles. Both run straight into the real note, with no tongue or gap, and are
+ * short, which real octave leaps rarely are:
+ * - a note an octave off the same note on both sides (F4, F5, F4) becomes one F4
+ * - a very short note an octave off the note it runs into or out of joins that note
+ */
+export function joinOctaveSlips(found: PlayedNote[]): PlayedNote[] {
+  const notes = [...found] // a slip at a note's start moves that note's start, here only
+  const out: PlayedNote[] = []
+  for (let i = 0; i < notes.length; i++) {
+    const note = notes[i]
+    const before = out[out.length - 1]
+    const after = notes[i + 1]
+    const length = note.end - note.start
+    const joinedBefore = before && joined(before, note) && isOctaveApart(before, note)
+    const joinedAfter = after && joined(note, after) && isOctaveApart(note, after)
+    if (joinedBefore && joinedAfter && before.pitch === after.pitch && length < TUNING.octaveFlickerSeconds) {
+      out[out.length - 1] = { ...before, end: after.end }
+      i++ // the note after is part of it too
+    } else if (joinedBefore && length < TUNING.octaveBlipSeconds) {
+      out[out.length - 1] = { ...before, end: note.end }
+    } else if (joinedAfter && length < TUNING.octaveBlipSeconds) {
+      notes[i + 1] = { ...after, start: note.start }
+    } else {
+      out.push(note)
+    }
+  }
+  return out
+}
+
 /** Finds the notes in a take. */
 export function findPlayedNotes(
   recording: Recording,
@@ -188,7 +233,7 @@ export function findPlayedNotes(
   const roomDb = roomLevel(loudness, timeOf, quietUntil)
   const soundDb = roomDb + TUNING.soundAboveRoomDb
 
-  const detector = PitchDetector.forFloat32Array(PITCH_SLICE_LENGTH)
+  const detector = createDetector(PITCH_SLICE_LENGTH)
   const half = PITCH_SLICE_LENGTH >> 1
   const pitchOf = (reading: number): number | null => {
     const centre = reading * step
@@ -225,5 +270,5 @@ export function findPlayedNotes(
     }
     reading = end
   }
-  return { notes, roomDb }
+  return { notes: joinOctaveSlips(notes), roomDb }
 }

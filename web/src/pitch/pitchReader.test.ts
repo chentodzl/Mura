@@ -1,3 +1,4 @@
+import { PitchDetector } from 'pitchy'
 import { describe, expect, it } from 'vitest'
 import { INSTRUMENTS } from './instruments'
 import { NoteSmoother, PitchReader } from './pitchReader'
@@ -129,5 +130,29 @@ describe('tenor sax', () => {
   it('names the written note: a sounding B♭ is a written C on tenor', () => {
     expect(new NoteSmoother('tenor').update(233.08, 0)).toEqual({ name: 'C', cents: 0 })
     expect(new NoteSmoother('alto').update(233.08, 0)).toEqual({ name: 'G', cents: 0 })
+  })
+})
+
+describe('low notes with a weak fundamental', () => {
+  // How low saxophone notes often reach the mic: the main pitch quiet, the overtone an
+  // octave up strong. This is what made a long low F flicker up to the F above.
+  function weakFundamental(hz: number) {
+    const levels = [0.2, 1, 0.05, 0.4]
+    return Float32Array.from({ length: SLICE }, (_, i) =>
+      levels.reduce((sum, level, k) => sum + 0.1 * level * Math.sin((2 * Math.PI * hz * (k + 1) * i) / RATE + k), 0),
+    )
+  }
+
+  it.each([[104, 'tenor'], [139, 'alto'], [157, 'tenor']] as const)(
+    'reads %s Hz as itself, not the octave above',
+    (hz, instrument) => {
+      const found = new PitchReader(SLICE, instrument).read(weakFundamental(hz), RATE)
+      expect(Math.abs(centsBetween(found!, hz))).toBeLessThan(5)
+    },
+  )
+
+  it('needs Mura’s octave setting: pitchy’s own reads these an octave too high', () => {
+    const [hz] = PitchDetector.forFloat32Array(SLICE).findPitch(weakFundamental(157), RATE)
+    expect(Math.abs(centsBetween(hz, 314))).toBeLessThan(10)
   })
 })
