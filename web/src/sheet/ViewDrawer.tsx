@@ -1,13 +1,11 @@
 // The Scanned / Original switch for the practice page and for editing there. Space
 // is tight on an iPad, so it hides behind a small arrow in the top right corner and
-// slides out sideways when the arrow is tapped.
+// slides out sideways when the arrow is tapped. It stays out while the player flips
+// between the views to compare them, until the arrow or anything else is tapped.
 
 import { useEffect, useRef, useState } from 'react'
 
 export type View = 'scanned' | 'original'
-
-// How long the chosen view stays lit before the switch slides away
-export const CLOSE_AFTER_PICK_MS = 300
 
 type Props = {
   view: View
@@ -27,14 +25,6 @@ export function ViewDrawer({ view, onShow }: Props) {
     document.addEventListener('pointerdown', closeOutside)
     return () => document.removeEventListener('pointerdown', closeOutside)
   }, [open])
-
-  // After a view is picked, the switch slides away by itself, a moment later
-  const [picked, setPicked] = useState(0)
-  useEffect(() => {
-    if (picked === 0) return
-    const timer = setTimeout(() => setOpen(false), CLOSE_AFTER_PICK_MS)
-    return () => clearTimeout(timer)
-  }, [picked])
 
   return (
     <div className="view-drawer-bar">
@@ -57,10 +47,7 @@ export function ViewDrawer({ view, onShow }: Props) {
                 key={option}
                 aria-pressed={view === option}
                 className={view === option ? 'is-on' : ''}
-                onClick={() => {
-                  setPicked((count) => count + 1)
-                  onShow(option)
-                }}
+                onClick={() => onShow(option)}
               >
                 {option === 'scanned' ? 'Scanned' : 'Original'}
               </button>

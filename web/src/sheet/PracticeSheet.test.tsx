@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PracticeSheet } from './PracticeSheet'
@@ -77,15 +77,17 @@ describe('PracticeSheet', () => {
     expect(switchIsOut()).toBe(false)
   })
 
-  it('slides the switch away a moment after a view is picked', async () => {
+  it('stays out after a view is picked, to flip back and forth', async () => {
     const user = userEvent.setup()
     render(<PracticeSheet file={file} pages={pages} />)
     await openSwitch(user)
 
     await user.click(screen.getByRole('button', { name: 'Original' }))
+    await user.click(screen.getByRole('button', { name: 'Scanned' }))
+    await user.click(screen.getByRole('button', { name: 'Original' }))
 
-    expect(switchIsOut()).toBe(true) // the choice shows first
-    await waitFor(() => expect(switchIsOut()).toBe(false))
+    expect(switchIsOut()).toBe(true)
+    expect(screen.getByRole('button', { name: 'Original' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('shows every original page, and goes back to the scanned music', async () => {
@@ -102,8 +104,6 @@ describe('PracticeSheet', () => {
     // The scanned music is kept drawn (hidden), not drawn again
     expect(isKept(screen.getByTestId('sheet-music'))).toBe(true)
 
-    await waitFor(() => expect(switchIsOut()).toBe(false))
-    await openSwitch(user)
     await user.click(screen.getByRole('button', { name: 'Scanned' }))
 
     expect(isKept(screen.getByRole('img', { name: 'Page 1 of your music' }))).toBe(true)
@@ -122,13 +122,9 @@ describe('PracticeSheet', () => {
     expect(scrollTo).toHaveBeenLastCalledWith(0, 0) // the original opens at the top
 
     window.scrollY = 300
-    await waitFor(() => expect(switchIsOut()).toBe(false))
-    await openSwitch(user)
     await user.click(screen.getByRole('button', { name: 'Scanned' }))
     expect(scrollTo).toHaveBeenLastCalledWith(0, 800)
 
-    await waitFor(() => expect(switchIsOut()).toBe(false))
-    await openSwitch(user)
     await user.click(screen.getByRole('button', { name: 'Original' }))
     expect(scrollTo).toHaveBeenLastCalledWith(0, 300)
     scrollTo.mockRestore()
