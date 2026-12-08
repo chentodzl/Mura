@@ -1564,10 +1564,34 @@ a {
   cursor: pointer;
 }
 
-/* The practice page's Scanned / Original switch: a small arrow against the right
-   edge, just under the top bar, that slides the switch out sideways. It floats over
+/* Hidden while the sheet is edited (its own display: grid would show it anyway) */
+.practice-bar[hidden] {
+  display: none;
+}
+
+/* Editing from the practice page: Done is the way back, so it stands out */
+.button-link.is-strong {
+  font-weight: 600;
+}
+
+/* Editing's panel before anything is picked: what to tap, and the whole piece's level */
+.review-edit-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.review-edit-start .scan-note {
+  margin: 0;
+}
+
+/* The Scanned / Original switch on the practice page (and while editing there): a
+   small arrow against the right edge, just under the top bar, that slides the switch
+   out sideways. It floats over
    the music (taking no room) and stays in reach while scrolling */
-.practice-toolbar {
+.view-drawer-bar {
   display: flex;
   justify-content: flex-end;
   height: 0;

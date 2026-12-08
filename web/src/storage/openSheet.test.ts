@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { db } from './db'
-import { clearOpenSheet, loadOpenSheet, saveOpenSheet } from './openSheet'
+import { startReview } from '../review/reviewState'
+import { clearOpenSheet, loadOpenSheet, saveOpenSheet, saveOpenSheetEdit } from './openSheet'
 
 describe('open sheet storage', () => {
   it('has nothing saved at first', async () => {
@@ -23,6 +24,26 @@ describe('open sheet storage', () => {
     const saved = await loadOpenSheet()
     expect(saved?.pages.map((page) => page.type)).toEqual(['image/jpeg', 'image/png'])
     expect(await Promise.all(saved!.pages.map((page) => page.text()))).toEqual(['one', 'two'])
+  })
+
+  it('keeps a scanned sheet\'s checking, to edit it later', async () => {
+    const review = startReview('<score-partwise><part id="P1"><measure number="1"/></part></score-partwise>')
+    await saveOpenSheet(new File(['<a/>'], 'Aurora.musicxml'), [], review)
+
+    expect((await loadOpenSheet())?.review).toEqual(review)
+  })
+
+  it('saves an edit without writing the pages again', async () => {
+    const review = startReview('<score-partwise><part id="P1"><measure number="1"/></part></score-partwise>')
+    await saveOpenSheet(new File(['<a/>'], 'Aurora.musicxml'), [new Blob(['page'], { type: 'image/jpeg' })], review)
+
+    const edited = { ...review, done: ['rhythm-1'] }
+    await saveOpenSheetEdit(new File(['<b/>'], 'Aurora.musicxml'), edited)
+
+    const saved = await loadOpenSheet()
+    expect(await saved?.file.text()).toBe('<b/>')
+    expect(saved?.review?.done).toEqual(['rhythm-1'])
+    expect(await saved?.pages[0].text()).toBe('page')
   })
 
   it('reads a sheet saved before pages were kept', async () => {

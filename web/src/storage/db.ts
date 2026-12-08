@@ -12,6 +12,7 @@ export type SavedSheet = {
   name: string
   bytes: ArrayBuffer
   pages?: { type: string; bytes: ArrayBuffer }[] // a scanned sheet's original pages
+  review?: ReviewState // a scanned sheet's checking, so editing it later carries on from there
   savedAt: number
 }
 

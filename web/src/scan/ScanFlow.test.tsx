@@ -6,6 +6,7 @@ import { ScanError, type ScanPage } from './scanClient'
 import { ScanFlow } from './ScanFlow'
 import { FakeOpenSheetMusicDisplay } from '../test/mockOsmd'
 import { loadScan, type SavedScan } from '../storage/scanProgress'
+import { finishReview, type ReviewState } from '../review/reviewState'
 
 vi.mock('opensheetmusicdisplay', () => ({
   OpenSheetMusicDisplay: FakeOpenSheetMusicDisplay,
@@ -247,13 +248,17 @@ describe('ScanFlow: reading', () => {
     expect(xml).toContain('new-page="yes"')
   })
 
-  it('hands back the original pages too, in playing order', async () => {
+  it('hands back the original pages too, in playing order, and the checking', async () => {
     const { user, onDone } = setup([pdf], { pagesPerFile: 2 })
     await user.click(await screen.findByRole('button', { name: 'Read the music' }))
     await user.click(await screen.findByRole('button', { name: 'Start practising' }))
 
     const pages = onDone.mock.calls[0][1] as Blob[]
     expect(await Promise.all(pages.map((page) => page.text()))).toEqual(['Aurora.pdf#1', 'Aurora.pdf#2'])
+    // And its checking, so editing it later carries on from there
+    const review = onDone.mock.calls[0][2] as ReviewState
+    expect(await (onDone.mock.calls[0][0] as File).text()).toBe(await finishReview(review, 'Aurora').text())
+    expect(review.start).toBeDefined()
   })
 
   it('opens the review screen to check the unsure bars, and back again', async () => {

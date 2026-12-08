@@ -38,7 +38,8 @@ type Failure = { pageId: string; kind: ScanErrorKind }
 type Props = {
   files: File[]
   saved?: SavedScan // a scan saved before a refresh, picked up where it was left
-  onDone: (file: File, pages: Blob[]) => void // the music, and the original pages in order
+  // The music, its original pages in order, and its checking (to carry on editing later)
+  onDone: (file: File, pages: Blob[], review: ReviewState) => void
   onCancel: () => void
   // Swappable for tests
   preparePages?: (file: File) => Promise<PreparedPage[]>
@@ -312,7 +313,7 @@ export function ScanFlow({
   }
 
   // The finished music goes to the practice page with its original pages, in order
-  const done = (file: File) => onDone(file, pages.map((page) => page.image))
+  const done = (file: File, review: ReviewState) => onDone(file, pages.map((page) => page.image), review)
 
   const title =
     step === 'ready' ? 'Your music is ready' : step === 'pages' || step === 'preparing'
@@ -524,7 +525,7 @@ export function ScanFlow({
   } else if (step === 'ready' && result) {
     const { bars, unsure } = result.check
     // Skipping the review still keeps Mura's own choices (rhythm problems: pitch only)
-    const open = () => done(finishReview(result.review, name))
+    const open = () => done(finishReview(result.review, name), result.review)
     const review = (scope: ReviewScope) => {
       setResult({ ...result, review: { ...result.review, scope } })
       setStep('review')

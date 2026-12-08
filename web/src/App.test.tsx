@@ -253,12 +253,35 @@ describe('App', () => {
       expect(await screen.findByRole('button', { name: 'Show Scanned or Original' })).toBeInTheDocument()
     })
 
-    it('has no switch for a MusicXML file', async () => {
+    it('edits a scanned sheet in its own screen, keeping the practice bar for after', async () => {
+      await renderApp()
+      const user = await openFile(new File(['%PDF'], 'Aurora.pdf'))
+      await user.click(await screen.findByRole('button', { name: 'Read the music' }))
+      await user.click(await screen.findByRole('button', { name: /start practising/i }))
+      await user.click(await screen.findByRole('button', { name: 'Faster' }))
+
+      await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Edit' }))
+
+      expect(await screen.findByRole('heading', { name: 'Editing: Aurora' })).toBeInTheDocument()
+      expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Show Scanned or Original' })).toBeInTheDocument()
+
+      await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Done' }))
+
+      expect(screen.getByRole('heading', { name: 'Aurora.musicxml' })).toBeInTheDocument()
+      expect(within(screen.getByRole('contentinfo')).getByRole('button', { name: /91/ })).toBeInTheDocument()
+      // Still remembered with its pages and checking, for a refresh and the next edit
+      await waitFor(async () => expect((await loadOpenSheet())?.review).toBeDefined())
+      expect((await loadOpenSheet())?.pages).toHaveLength(1)
+    })
+
+    it('has no switch or Edit for a MusicXML file', async () => {
       await renderApp()
       await openFile(new File(['<score-partwise/>'], 'scale.musicxml'))
       await waitFor(() => expect(osmdMock.render).toHaveBeenCalled())
 
       expect(screen.queryByRole('button', { name: 'Show Scanned or Original' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
     })
   })
 

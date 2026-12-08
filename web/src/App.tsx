@@ -7,7 +7,10 @@ import type { SheetInfo } from './sheet/SheetView'
 import { PracticeSheet } from './sheet/PracticeSheet'
 import { DEFAULT_BEATS_PER_BAR } from './sheet/beatsPerBar'
 import { ScanFlow } from './scan/ScanFlow'
-import { clearOpenSheet, loadOpenSheet, saveOpenSheet } from './storage/openSheet'
+import { ReviewScreen } from './review/ReviewScreen'
+import { editReview, finishReview, type ReviewState } from './review/reviewState'
+import { usePageUrls } from './sheet/usePageUrls'
+import { clearOpenSheet, loadOpenSheet, saveOpenSheet, saveOpenSheetEdit } from './storage/openSheet'
 import { clearScan, loadScan, type SavedScan } from './storage/scanProgress'
 
 const steps = ['1. Bring in your music', '2. Play along', '3. See what to fix']
@@ -23,6 +26,11 @@ function App() {
   const [file, setFile] = useState<File | null>(null)
   // A scanned sheet's original pages (photos or PDF pages), to compare on the practice page
   const [pages, setPages] = useState<Blob[]>([])
+  const pageUrls = usePageUrls(pages)
+  // A scanned sheet's checking (fixes, bar levels, how Mura first read it), to edit it again
+  const [review, setReview] = useState<ReviewState | undefined>(undefined)
+  // While editing the sheet from the practice page: what editing started from
+  const [editing, setEditing] = useState<ReviewState | null>(null)
   const [fileError, setFileError] = useState('')
   // Counts opened files, so the sheet starts fresh even when the same file is opened again
   const [openCount, setOpenCount] = useState(0)
@@ -43,6 +51,7 @@ function App() {
         if (sheet) {
           setFile(sheet.file)
           setPages(sheet.pages)
+          setReview(sheet.review)
           setOpenCount((count) => count + 1)
         }
         if (saved) setScan({ files: [], saved })
@@ -59,9 +68,9 @@ function App() {
   const sheetReady = useCallback(
     (sheet: SheetInfo) => {
       setBeatsPerBar(sheet.beatsPerBar)
-      if (file) saveOpenSheet(file, pages).catch(ignoreStorageError)
+      if (file) saveOpenSheet(file, pages, review).catch(ignoreStorageError)
     },
-    [file, pages],
+    [file, pages, review],
   )
 
   const forgetSheet = useCallback(() => {
@@ -71,14 +80,16 @@ function App() {
   function closeSheet() {
     setFile(null)
     setPages([])
+    setReview(undefined)
     setFileError('')
     forgetSheet()
   }
 
-  function openSheet(chosen: File, originals: Blob[] = []) {
+  function openSheet(chosen: File, originals: Blob[] = [], checking?: ReviewState) {
     setFileError('')
     setFile(chosen)
     setPages(originals)
+    setReview(checking)
     setOpenCount((count) => count + 1)
   }
 
@@ -107,9 +118,30 @@ function App() {
 
   // The scanned music opens like any MusicXML file (and is remembered the same way),
   // keeping its original pages
-  function scanDone(scanned: File, originals: Blob[]) {
+  function scanDone(scanned: File, originals: Blob[], checking: ReviewState) {
     leaveScan()
-    openSheet(scanned, originals)
+    openSheet(scanned, originals, checking)
+  }
+
+  // Editing the sheet again carries on from its checking (or, for a sheet saved
+  // before that was kept, from its music)
+  async function startEditing() {
+    if (!file) return
+    setEditing(review ? editReview(review.xml, review) : editReview(await file.text()))
+  }
+
+  // Each edit is saved straight away, so a refresh keeps it
+  const saveEdit = useCallback(
+    (state: ReviewState) => {
+      if (file) saveOpenSheetEdit(finishReview(state, sheetNameOf(file.name)), state).catch(ignoreStorageError)
+    },
+    [file],
+  )
+
+  function doneEditing(edited: File, state: ReviewState) {
+    setFile(edited)
+    setReview(state)
+    setEditing(null)
   }
 
   // No "accept" filter on purpose: iPads can grey out .musicxml files they don't recognise.
@@ -143,7 +175,7 @@ function App() {
 
   return (
     <>
-      {file && !restoring ? (
+      {editing ? null : file && !restoring ? (
         // Sheet page: file actions (used rarely) sit in a quiet top bar.
         // Practice controls (Start, tempo) are in their own bar at the bottom.
         <header className="app-header sheet-header">
@@ -156,13 +188,21 @@ function App() {
           <h1 className="file-name" title={file.name}>
             {file.name}
           </h1>
-          <button
-            type="button"
-            className="button-link"
-            onClick={() => inputRef.current?.click()}
-          >
-            Open another
-          </button>
+          <div className="header-right">
+            {/* Only scanned music can be edited (MusicXML files come from music software) */}
+            {pages.length > 0 && (
+              <button type="button" className="button-link" onClick={startEditing}>
+                Edit
+              </button>
+            )}
+            <button
+              type="button"
+              className="button-link"
+              onClick={() => inputRef.current?.click()}
+            >
+              Open another
+            </button>
+          </div>
         </header>
       ) : (
         <header className="app-header">
@@ -176,22 +216,35 @@ function App() {
         <main className="app-main" aria-busy="true" />
       ) : file ? (
         <>
-          <main className="app-main app-main--wide">
-            {errorMessage}
-            {fileInput}
-            <PracticeSheet
-              key={openCount}
-              file={file}
-              pages={pages}
-              onReady={sheetReady}
-              onError={forgetSheet}
+          {editing ? (
+            <ReviewScreen
+              mode="edit"
+              initial={editing}
+              pages={pageUrls}
+              name={sheetNameOf(file.name)}
+              onChange={saveEdit}
+              onDone={doneEditing}
             />
-          </main>
-          {/* A new sheet gets a fresh bar, so the clicks stop when another file opens */}
+          ) : (
+            <main className="app-main app-main--wide">
+              {errorMessage}
+              {fileInput}
+              <PracticeSheet
+                key={openCount}
+                file={file}
+                pages={pages}
+                onReady={sheetReady}
+                onError={forgetSheet}
+              />
+            </main>
+          )}
+          {/* A new sheet gets a fresh bar, so the clicks stop when another file opens.
+              While editing it's only hidden, keeping the tempo and the last take. */}
           <PracticeBar
             key={openCount}
             beatsPerBar={beatsPerBar}
             sheetName={sheetNameOf(file.name)}
+            hidden={editing !== null}
           />
         </>
       ) : (

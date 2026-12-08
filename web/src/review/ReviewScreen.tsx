@@ -1,6 +1,9 @@
 // "Check your music": after scanning, step through the bars Mura is unsure about,
 // fix what's easy to fix (a clef, a rest count, a note's pitch or length), and choose
 // how strictly each bar is checked. A switch shows the player's own page to compare.
+//
+// The same screen edits the sheet again from the practice page (mode "edit"): no
+// stepping through, just tap a note or a bar to change it, then Done to practise.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { checkScore } from '../scan/scoreXml'
@@ -15,6 +18,7 @@ import { LENGTH_NAMES, REST_NAMES, barsLabel, beatsLabel, clefName, inScope, shi
 import { finishReview, type ReviewState } from './reviewState'
 import { ReviewSheet, type BarMark } from './ReviewSheet'
 import type { Anchor, TopBarReader } from './viewAnchor'
+import { ViewDrawer } from '../sheet/ViewDrawer'
 import {
   addNoteAfter,
   barBeats,
@@ -45,9 +49,10 @@ type Props = {
   initial: ReviewState
   pages: { url: string }[]
   name: string // the sheet's name, without .musicxml
+  mode?: 'check' | 'edit' // checking after a scan, or editing again from the practice page
   onChange?: (state: ReviewState) => void // after each fix, so it can be saved
-  onBack: (state: ReviewState) => void
-  onDone: (file: File) => void
+  onBack?: (state: ReviewState) => void // checking only
+  onDone: (file: File, state: ReviewState) => void // the sheet to practise, and its checking
 }
 
 // "a", "a and b", "a, b and c"
@@ -59,7 +64,8 @@ function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? '' : 's'}`
 }
 
-export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }: Props) {
+export function ReviewScreen({ initial, pages, name, mode = 'check', onChange, onBack, onDone }: Props) {
+  const editing = mode === 'edit'
   const [state, setState] = useState(initial)
   useEffect(() => {
     onChange?.(state)
@@ -70,10 +76,14 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
   const [landOn, setLandOn] = useState<Anchor | null>(null)
   const [note, setNote] = useState<NoteRef | null>(null)
   const [restDraft, setRestDraft] = useState<number | null>(null)
-  const firstOpen = initial.items.find((item) => !initial.done.includes(item.id) && inScope(item, initial.scope))
+  // Editing starts with nothing picked: the player taps what they want to change
+  const firstOpen = editing
+    ? undefined
+    : initial.items.find((item) => !initial.done.includes(item.id) && inScope(item, initial.scope))
   const [selection, setSelection] = useState<Selection>(
     firstOpen ? { kind: 'item', id: firstOpen.id } : { kind: 'summary' },
   )
+  const finish = () => onDone(finishReview(state, name), state)
 
   const { xml, items, done, checks, scope } = state
   const doc = useMemo(() => parseScore(xml), [xml])
@@ -126,7 +136,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     setState(after)
     const from = after.items.find((item) => item.id === id)?.bars[0] ?? 0
     const stillOpen = after.items.filter((item) => !after.done.includes(item.id) && inScope(item, after.scope))
-    const next = stillOpen.find((item) => item.bars[0] > from) ?? stillOpen[0]
+    const next = editing ? undefined : (stillOpen.find((item) => item.bars[0] > from) ?? stillOpen[0])
     select(next ? { kind: 'item', id: next.id } : { kind: 'summary' })
   }
 
@@ -353,6 +363,30 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
     </fieldset>
   )
 
+  const pieceChoice = (
+    <label className="review-piece">
+      Whole piece:
+      <select
+        value={checks.piece}
+        onChange={(event) => setState((s) => ({ ...s, checks: { ...s.checks, piece: event.target.value as Level } }))}
+      >
+        {PIECE_LEVELS.map((level) => (
+          <option key={level} value={level}>
+            {LEVEL_NAMES[level]}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+
+  // Switching views keeps the bar at the top of the screen
+  function show(option: 'scanned' | 'original') {
+    if (option === view) return
+    setLandOn(topBarRef.current?.() ?? null)
+    setView(option)
+    setNote(null)
+  }
+
   let panel
   if (note) {
     const accidental = (kind: Accidental, sign: string, label: string) => (
@@ -456,6 +490,13 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
         </div>
       </>
     )
+  } else if (selection.kind === 'summary' && editing) {
+    panel = (
+      <div className="review-edit-start">
+        <p className="scan-note">Tap a note or rest to change it, or tap a bar to choose how strictly it’s checked.</p>
+        {pieceChoice}
+      </div>
+    )
   } else if (selection.kind === 'summary') {
     // Bars checked differently from the piece, by level: "bar 3 for pitch only", "20 bars for pitch only"
     const set = LEVELS.filter((level) => level !== checks.piece).flatMap((level) => {
@@ -476,7 +517,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
             Mura will check {set.length ? `${piece}, except ${listed(set)}` : piece}. You can change any bar later.
           </p>
         </div>
-        <button type="button" className="button" onClick={() => onDone(finishReview(state, name))}>
+        <button type="button" className="button" onClick={finish}>
           Start practising
         </button>
       </div>
@@ -492,7 +533,7 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
           <button
             type="button"
             className="button"
-            onClick={() => select(open[0] ? { kind: 'item', id: open[0].id } : { kind: 'summary' })}
+            onClick={() => select(!editing && open[0] ? { kind: 'item', id: open[0].id } : { kind: 'summary' })}
           >
             Done
           </button>
@@ -621,39 +662,38 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
 
   return (
     <>
-      <header className="app-header sheet-header">
-        <div className="header-left">
-          <button type="button" className="button-link" onClick={() => onBack(state)}>
-            <span aria-hidden="true">←</span> Back
-          </button>
-        </div>
-        <h1 className="scan-title">Check your music</h1>
-        <div className="header-right">
-          <button type="button" className="button-link" onClick={() => select({ kind: 'summary' })}>
-            Done
-          </button>
-        </div>
-      </header>
+      {editing ? (
+        <header className="app-header sheet-header">
+          <div className="header-left" />
+          <h1 className="scan-title file-name" title={`Editing: ${name}`}>
+            Editing: {name}
+          </h1>
+          <div className="header-right">
+            <button type="button" className="button-link is-strong" onClick={finish}>
+              Done
+            </button>
+          </div>
+        </header>
+      ) : (
+        <header className="app-header sheet-header">
+          <div className="header-left">
+            <button type="button" className="button-link" onClick={() => onBack?.(state)}>
+              <span aria-hidden="true">←</span> Back
+            </button>
+          </div>
+          <h1 className="scan-title">Check your music</h1>
+          <div className="header-right">
+            <button type="button" className="button-link" onClick={() => select({ kind: 'summary' })}>
+              Done
+            </button>
+          </div>
+        </header>
+      )}
 
-      <div className="review-toolbar">
-        <label className="review-piece">
-          Whole piece:
-          <select
-            value={checks.piece}
-            onChange={(event) =>
-              setState((s) => ({ ...s, checks: { ...s.checks, piece: event.target.value as Level } }))
-            }
-          >
-            {PIECE_LEVELS.map((level) => (
-              <option key={level} value={level}>
-                {LEVEL_NAMES[level]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      {!editing && <div className="review-toolbar">{pieceChoice}</div>}
 
       <main className="app-main app-main--wide review-main">
+        {editing && pages.length > 0 && <ViewDrawer view={view} onShow={show} />}
         {/* The scanned music stays drawn while the original shows, so switching back
             is instant and lands on the same bar instead of redrawing from the top */}
         <div hidden={view !== 'scanned'}>
@@ -672,7 +712,9 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
               setRestDraft(null)
             }}
           />
-          <p className="review-hint">Tap a note or rest to change it, or tap any bar to choose how strictly it’s checked.</p>
+          {!editing && (
+            <p className="review-hint">Tap a note or rest to change it, or tap any bar to choose how strictly it’s checked.</p>
+          )}
         </div>
         {view === 'original' && (
           <>
@@ -692,31 +734,30 @@ export function ReviewScreen({ initial, pages, name, onChange, onBack, onDone }:
 
       {/* Always on screen: which bar, and which version of it, then what to do with it */}
       <section className="review-panel" aria-label="Check this bar">
-        <div className="review-panel-top">
-          <div className="review-nav">
-            <button type="button" className="review-icon" aria-label="Previous bar to check" onClick={() => step(-1)}>‹</button>
-            <span aria-live="polite">{counter}</span>
-            <button type="button" className="review-icon" aria-label="Next bar to check" onClick={() => step(1)}>›</button>
+        {/* Checking steps through the bars, with the view switch in reach; editing has
+            neither (the switch is the arrow in the corner instead) */}
+        {!editing && (
+          <div className="review-panel-top">
+            <div className="review-nav">
+              <button type="button" className="review-icon" aria-label="Previous bar to check" onClick={() => step(-1)}>‹</button>
+              <span aria-live="polite">{counter}</span>
+              <button type="button" className="review-icon" aria-label="Next bar to check" onClick={() => step(1)}>›</button>
+            </div>
+            <div className="review-switch" role="group" aria-label="Show">
+              {(['scanned', 'original'] as const).map((option) => (
+                <button
+                  type="button"
+                  key={option}
+                  aria-pressed={view === option}
+                  className={view === option ? 'is-on' : ''}
+                  onClick={() => show(option)}
+                >
+                  {option === 'scanned' ? 'Scanned' : 'Original'}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="review-switch" role="group" aria-label="Show">
-            {(['scanned', 'original'] as const).map((option) => (
-              <button
-                type="button"
-                key={option}
-                aria-pressed={view === option}
-                className={view === option ? 'is-on' : ''}
-                onClick={() => {
-                  if (option === view) return
-                  setLandOn(topBarRef.current?.() ?? null)
-                  setView(option)
-                  setNote(null)
-                }}
-              >
-                {option === 'scanned' ? 'Scanned' : 'Original'}
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
         {panel}
       </section>
     </>

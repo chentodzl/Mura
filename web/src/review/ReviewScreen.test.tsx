@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { readBarChecks } from './barChecks'
 import { ReviewScreen } from './ReviewScreen'
-import { startReview, type ReviewState } from './reviewState'
+import { editReview, finishReview, startReview, type ReviewState } from './reviewState'
 import { noteName, parseScore } from './scoreEdit'
 
 // The real sheet needs a browser to draw; this one offers a button per bar and a note to tap,
@@ -569,5 +569,104 @@ describe('ReviewScreen', () => {
     fireEvent.load(image)
     await user.click(screen.getByRole('button', { name: 'Bar 3' }))
     expect(heading('Bar 3 · notes don’t add up')).toBeInTheDocument()
+  })
+})
+
+describe('ReviewScreen, editing from the practice page', () => {
+  // A sheet whose checking was finished: the clef fixed, the rest count and bar 3 left as they were
+  function checked(): ReviewState {
+    const start = startReview(XML)
+    return { ...start, done: start.items.filter((item) => item.kind !== 'rhythm').map((item) => item.id), scope: 'important' }
+  }
+
+  function setupEdit(initial: ReviewState = editReview(checked().xml, checked()), pages = [{ url: 'blob:page-1' }]) {
+    const onDone = vi.fn()
+    render(<ReviewScreen mode="edit" initial={initial} pages={pages} name="Jayden Normal" onDone={onDone} />)
+    return { onDone, user: userEvent.setup() }
+  }
+
+  it('starts with nothing picked: what to tap, and the whole piece level, in the panel', () => {
+    setupEdit()
+
+    expect(heading('Editing: Jayden Normal')).toBeInTheDocument()
+    expect(header().getByRole('button', { name: 'Done' })).toBeInTheDocument()
+    expect(header().queryByRole('button', { name: /back/i })).not.toBeInTheDocument()
+    expect(panel().getByText('Tap a note or rest to change it, or tap a bar to choose how strictly it’s checked.')).toBeInTheDocument()
+    expect(panel().getByRole('combobox', { name: 'Whole piece:' })).toHaveValue('everything')
+    expect(json('selected')).toEqual([])
+    // No stepping through bars; the view switch is the corner arrow instead
+    expect(screen.queryByRole('button', { name: 'Next bar to check' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show Scanned or Original' })).toBeInTheDocument()
+  })
+
+  it('keeps marking the bar whose notes still don’t add up', () => {
+    setupEdit()
+    expect(json('marks')).toContainEqual([3, 'unsure'])
+  })
+
+  it('changes a note, then hands back the edited sheet and its checking on Done', async () => {
+    const { user, onDone } = setupEdit()
+
+    await user.click(screen.getByRole('button', { name: 'tap a note in bar 6' }))
+    await user.click(screen.getByRole('button', { name: 'Up a step' }))
+    expect(heading('Note in bar 6: E5')).toBeInTheDocument()
+    await user.click(panel().getByRole('button', { name: 'Done' }))
+    expect(panel().getByText(/Tap a note or rest to change it/)).toBeInTheDocument()
+
+    await user.click(header().getByRole('button', { name: 'Done' }))
+
+    const [file, state] = onDone.mock.calls[0] as [File, ReviewState]
+    expect(file.name).toBe('Jayden Normal.musicxml')
+    expect(noteName(parseScore(await file.text()), { part: 0, bar: 6, index: 0 })).toBe('E5')
+    expect(noteName(parseScore(state.xml), { part: 0, bar: 6, index: 0 })).toBe('E5')
+  })
+
+  it('chooses how strictly a bar is checked, then goes back to the start', async () => {
+    const { user, onDone } = setupEdit()
+
+    await user.click(screen.getByRole('button', { name: 'tap bar 7' }))
+    await user.click(levels().getByRole('button', { name: 'Skip this bar' }))
+    await user.click(panel().getByRole('button', { name: 'Done' }))
+    expect(panel().getByText(/Tap a note or rest to change it/)).toBeInTheDocument()
+
+    await user.click(header().getByRole('button', { name: 'Done' }))
+    const doc = parseScore(await (onDone.mock.calls[0][0] as File).text())
+    expect(readBarChecks(doc).bars.get(7)).toBe('skip')
+  })
+
+  it('goes back to the start after a bar whose notes don’t add up, not on to the next', async () => {
+    const { user } = setupEdit()
+
+    await user.click(screen.getByRole('button', { name: 'tap bar 3' }))
+    expect(heading('Bar 3 · notes don’t add up')).toBeInTheDocument()
+    await user.click(panel().getByRole('button', { name: 'Next bar' }))
+
+    expect(panel().getByText(/Tap a note or rest to change it/)).toBeInTheDocument()
+  })
+
+  it('has no view switch without original pages', () => {
+    setupEdit(undefined, [])
+    expect(screen.queryByRole('button', { name: 'Show Scanned or Original' })).not.toBeInTheDocument()
+  })
+})
+
+describe('editReview', () => {
+  it('carries on from saved checking, looking at every item again', () => {
+    const saved = { ...startReview(XML), scope: 'rhythm' as const }
+    const state = editReview(saved.xml, saved)
+    expect(state.items).toEqual(saved.items)
+    expect(state.start).toEqual(saved.start)
+    expect(state.scope).toBeUndefined()
+  })
+
+  it('starts from the music alone for a sheet saved without its checking', async () => {
+    const file = finishReview(startReview(XML), 'Jayden Normal')
+    const state = editReview(await file.text())
+
+    // Bar 3 doesn't add up and is still checked for pitch only, as Mura chose
+    expect(state.items).toEqual([{ kind: 'rhythm', id: 'rhythm-3', bars: [3] }])
+    expect(state.checks.bars.get(3)).toBe('pitch-only')
+    expect(state.murasChoice).toEqual([3])
+    expect(state.start).toBeUndefined()
   })
 })

@@ -2,7 +2,7 @@
 // every fix, and so the finished sheet carries the bar checks.
 
 import { fixSixteenths, type AutoFix } from './autoFix'
-import { writeBarChecks, type BarChecks } from './barChecks'
+import { readBarChecks, writeBarChecks, type BarChecks } from './barChecks'
 import { buildItems, startingChecks, type ReviewItem, type ReviewScope } from './reviewItems'
 import { parseScore, serializeScore } from './scoreEdit'
 
@@ -35,6 +35,23 @@ export function startReview(xml: string): ReviewState {
     autoFixed,
     start: { xml: fixed, autoFixed },
   }
+}
+
+/**
+ * Editing a sheet again from the practice page. A sheet whose checking was saved
+ * carries on from it (every fix, Mura's own fixes and how Mura first read it, for
+ * Reset bar), looking at every item rather than the group last stepped through. A
+ * sheet without it starts from its music: its bar levels, and its bars whose notes
+ * still don't add up.
+ */
+export function editReview(xml: string, saved?: ReviewState): ReviewState {
+  if (saved) return { ...saved, scope: undefined }
+  const checks = readBarChecks(parseScore(xml))
+  const items = buildItems(xml).filter((item) => item.kind === 'rhythm')
+  // A bar still checked for pitch only because its notes don't add up was most likely
+  // Mura's choice, so it goes back to the piece's level once they do
+  const murasChoice = items.map((item) => item.bars[0]).filter((bar) => checks.bars.get(bar) === 'pitch-only')
+  return { xml, items, done: [], checks, murasChoice }
 }
 
 /** The sheet to practise from: the fixed music with the bar checks saved inside. */

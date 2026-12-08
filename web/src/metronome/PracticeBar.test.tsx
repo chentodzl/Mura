@@ -89,6 +89,21 @@ describe('PracticeBar', () => {
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument()
   })
 
+  it('stops when hidden for editing, keeping the tempo for when it shows again', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(<PracticeBar />)
+    await user.click(screen.getByRole('button', { name: 'Faster' }))
+    await pressStart()
+
+    rerender(<PracticeBar hidden />)
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start', hidden: true })).toBeInTheDocument()
+
+    rerender(<PracticeBar />)
+    expect(screen.getByRole('contentinfo')).toBeVisible()
+    expect(tempoNumber(91)).toBeInTheDocument()
+  })
+
   it('changes the tempo with Slower and Faster', async () => {
     const user = userEvent.setup()
     render(<PracticeBar />)

@@ -49,11 +49,14 @@ type Props = {
   beatsPerBar?: number // from the sheet's time signature
   sheetName?: string // the sheet's file name without its ending, to name saved takes
   onTake?: (take: Take) => void // after Stop, when the mic was listening
+  // Hidden while the sheet is being edited: practice stops, but the tempo, count-in
+  // and last take are kept for when the player comes back
+  hidden?: boolean
 }
 
 // The practice controls at the bottom of the sheet page, where they're easiest
 // to reach on an iPad on a music stand: tempo, Start, and the count-in.
-export function PracticeBar({ beatsPerBar = 4, sheetName = 'Mura', onTake }: Props) {
+export function PracticeBar({ beatsPerBar = 4, sheetName = 'Mura', onTake, hidden = false }: Props) {
   // The metronome and the recorder share one audio clock, so every sound the
   // player makes can be lined up with every click
   const contextRef = useRef<AudioContext | null>(null)
@@ -211,6 +214,15 @@ export function PracticeBar({ beatsPerBar = 4, sheetName = 'Mura', onTake }: Pro
     setRunning(false)
   }
 
+  // Practice stops when the bar is hidden (Edit was tapped mid-run)
+  const stopRef = useRef(stop)
+  useEffect(() => {
+    stopRef.current = stop
+  })
+  useEffect(() => {
+    if (hidden && running) stopRef.current()
+  }, [hidden, running])
+
   // Frees the old take's memory before keeping the new one (or none)
   function keepTake(take: LastTake | null) {
     if (lastTakeUrlRef.current) URL.revokeObjectURL(lastTakeUrlRef.current)
@@ -221,7 +233,7 @@ export function PracticeBar({ beatsPerBar = 4, sheetName = 'Mura', onTake }: Pro
   const shownBeat = stage && stage.kind !== 'get-ready' ? stage.beatInBar : null
 
   return (
-    <footer className="practice-bar">
+    <footer className="practice-bar" hidden={hidden}>
       {/* Tempo and count-in are locked while running: changing them mid-count would throw you off */}
       <TempoControl tempo={tempo} onChange={changeTempo} disabled={running} />
 
