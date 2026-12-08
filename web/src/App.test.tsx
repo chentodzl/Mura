@@ -275,6 +275,19 @@ describe('App', () => {
       expect((await loadOpenSheet())?.pages).toHaveLength(1)
     })
 
+    it('goes back to practising from Cancel', async () => {
+      await renderApp()
+      const user = await openFile(new File(['%PDF'], 'Aurora.pdf'))
+      await user.click(await screen.findByRole('button', { name: 'Read the music' }))
+      await user.click(await screen.findByRole('button', { name: /start practising/i }))
+      await user.click(await within(screen.getByRole('banner')).findByRole('button', { name: 'Edit' }))
+
+      await user.click(await within(screen.getByRole('banner')).findByRole('button', { name: 'Cancel' }))
+
+      expect(screen.getByRole('heading', { name: 'Aurora.musicxml' })).toBeInTheDocument()
+      expect(screen.getByRole('contentinfo')).toBeInTheDocument()
+    })
+
     it('has no switch or Edit for a MusicXML file', async () => {
       await renderApp()
       await openFile(new File(['<score-partwise/>'], 'scale.musicxml'))

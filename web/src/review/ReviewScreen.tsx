@@ -43,7 +43,11 @@ import {
   type NoteRef,
 } from './scoreEdit'
 
-type Selection = { kind: 'item'; id: string } | { kind: 'bar'; bar: number } | { kind: 'summary' }
+type Selection =
+  | { kind: 'item'; id: string }
+  | { kind: 'bar'; bar: number }
+  | { kind: 'summary' }
+  | { kind: 'discard' } // editing: asking before throwing the changes away
 
 type Props = {
   initial: ReviewState
@@ -53,6 +57,7 @@ type Props = {
   onChange?: (state: ReviewState) => void // after each fix, so it can be saved
   onBack?: (state: ReviewState) => void // checking only
   onDone: (file: File, state: ReviewState) => void // the sheet to practise, and its checking
+  onCancel?: () => void // editing only: the changes are thrown away
 }
 
 // "a", "a and b", "a, b and c"
@@ -64,7 +69,7 @@ function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? '' : 's'}`
 }
 
-export function ReviewScreen({ initial, pages, name, mode = 'check', onChange, onBack, onDone }: Props) {
+export function ReviewScreen({ initial, pages, name, mode = 'check', onChange, onBack, onDone, onCancel }: Props) {
   const editing = mode === 'edit'
   const [state, setState] = useState(initial)
   useEffect(() => {
@@ -84,6 +89,8 @@ export function ReviewScreen({ initial, pages, name, mode = 'check', onChange, o
     firstOpen ? { kind: 'item', id: firstOpen.id } : { kind: 'summary' },
   )
   const finish = () => onDone(finishReview(state, name), state)
+  // Cancel asks first once something has changed, so a stray tap can't lose the edits
+  const cancel = () => (state === initial ? onCancel?.() : select({ kind: 'discard' }))
 
   const { xml, items, done, checks, scope } = state
   const doc = useMemo(() => parseScore(xml), [xml])
@@ -388,7 +395,22 @@ export function ReviewScreen({ initial, pages, name, mode = 'check', onChange, o
   }
 
   let panel
-  if (note) {
+  if (selection.kind === 'discard') {
+    panel = (
+      <>
+        <h2 className="review-panel-title">Discard your changes?</h2>
+        <p className="scan-note">Everything you changed since tapping Edit goes back to how it was.</p>
+        <div className="review-actions review-actions--end">
+          <button type="button" className="button-link" onClick={() => select({ kind: 'summary' })}>
+            Keep editing
+          </button>
+          <button type="button" className="button" onClick={onCancel}>
+            Discard changes
+          </button>
+        </div>
+      </>
+    )
+  } else if (note) {
     const accidental = (kind: Accidental, sign: string, label: string) => (
       <button type="button" className="review-icon" aria-label={label} onClick={() => edit((d) => setAccidental(d, note, kind))}>
         {sign}
@@ -664,7 +686,11 @@ export function ReviewScreen({ initial, pages, name, mode = 'check', onChange, o
     <>
       {editing ? (
         <header className="app-header sheet-header">
-          <div className="header-left" />
+          <div className="header-left">
+            <button type="button" className="button-link" onClick={cancel}>
+              Cancel
+            </button>
+          </div>
           <h1 className="scan-title file-name" title={`Editing: ${name}`}>
             Editing: {name}
           </h1>

@@ -581,8 +581,9 @@ describe('ReviewScreen, editing from the practice page', () => {
 
   function setupEdit(initial: ReviewState = editReview(checked().xml, checked()), pages = [{ url: 'blob:page-1' }]) {
     const onDone = vi.fn()
-    render(<ReviewScreen mode="edit" initial={initial} pages={pages} name="Jayden Normal" onDone={onDone} />)
-    return { onDone, user: userEvent.setup() }
+    const onCancel = vi.fn()
+    render(<ReviewScreen mode="edit" initial={initial} pages={pages} name="Jayden Normal" onDone={onDone} onCancel={onCancel} />)
+    return { onDone, onCancel, user: userEvent.setup() }
   }
 
   it('starts with nothing picked: what to tap, and the whole piece level, in the panel', () => {
@@ -644,6 +645,41 @@ describe('ReviewScreen, editing from the practice page', () => {
     expect(panel().getByText(/Tap a note or rest to change it/)).toBeInTheDocument()
   })
 
+  it('cancels straight away when nothing has changed', async () => {
+    const { user, onCancel } = setupEdit()
+    await user.click(header().getByRole('button', { name: 'Cancel' }))
+    expect(onCancel).toHaveBeenCalled()
+  })
+
+  it('asks before throwing changes away', async () => {
+    const { user, onCancel, onDone } = setupEdit()
+    await user.click(screen.getByRole('button', { name: 'tap a note in bar 6' }))
+    await user.click(screen.getByRole('button', { name: 'Up a step' }))
+
+    await user.click(header().getByRole('button', { name: 'Cancel' }))
+    expect(heading('Discard your changes?')).toBeInTheDocument()
+    await user.click(panel().getByRole('button', { name: 'Keep editing' }))
+    expect(onCancel).not.toHaveBeenCalled()
+    expect(panel().getByText(/Tap a note or rest to change it/)).toBeInTheDocument()
+
+    await user.click(header().getByRole('button', { name: 'Cancel' }))
+    await user.click(panel().getByRole('button', { name: 'Discard changes' }))
+    expect(onCancel).toHaveBeenCalled()
+    expect(onDone).not.toHaveBeenCalled()
+  })
+
+  it('offers Reset bar on a sheet saved without how Mura first read it', async () => {
+    const file = finishReview(startReview(XML), 'Jayden Normal')
+    const { user } = setupEdit(editReview(await file.text()))
+    await user.click(screen.getByRole('button', { name: 'tap a note in bar 6' }))
+    await user.click(screen.getByRole('button', { name: 'Up a step' }))
+
+    await user.click(panel().getByRole('button', { name: 'Reset bar' }))
+
+    await user.click(screen.getByRole('button', { name: 'tap a note in bar 6' }))
+    expect(heading('Note in bar 6: D5')).toBeInTheDocument()
+  })
+
   it('has no view switch without original pages', () => {
     setupEdit(undefined, [])
     expect(screen.queryByRole('button', { name: 'Show Scanned or Original' })).not.toBeInTheDocument()
@@ -667,6 +703,7 @@ describe('editReview', () => {
     expect(state.items).toEqual([{ kind: 'rhythm', id: 'rhythm-3', bars: [3] }])
     expect(state.checks.bars.get(3)).toBe('pitch-only')
     expect(state.murasChoice).toEqual([3])
-    expect(state.start).toBeUndefined()
+    // Reset bar goes back to how the sheet was before editing
+    expect(state.start?.xml).toBe(state.xml)
   })
 })

@@ -138,6 +138,13 @@ function App() {
     [file],
   )
 
+  // Throws the edits away: each one was saved as it was made, so the sheet as it was
+  // before editing is saved again
+  function cancelEditing() {
+    if (file) saveOpenSheet(file, pages, review).catch(ignoreStorageError)
+    setEditing(null)
+  }
+
   function doneEditing(edited: File, state: ReviewState) {
     setFile(edited)
     setReview(state)
@@ -224,6 +231,7 @@ function App() {
               name={sheetNameOf(file.name)}
               onChange={saveEdit}
               onDone={doneEditing}
+              onCancel={cancelEditing}
             />
           ) : (
             <main className="app-main app-main--wide">

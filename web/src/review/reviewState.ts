@@ -42,7 +42,7 @@ export function startReview(xml: string): ReviewState {
  * carries on from it (every fix, Mura's own fixes and how Mura first read it, for
  * Reset bar), looking at every item rather than the group last stepped through. A
  * sheet without it starts from its music: its bar levels, and its bars whose notes
- * still don't add up.
+ * still don't add up; there, Reset bar goes back to how the bar was before editing.
  */
 export function editReview(xml: string, saved?: ReviewState): ReviewState {
   if (saved) return { ...saved, scope: undefined }
@@ -51,7 +51,8 @@ export function editReview(xml: string, saved?: ReviewState): ReviewState {
   // A bar still checked for pitch only because its notes don't add up was most likely
   // Mura's choice, so it goes back to the piece's level once they do
   const murasChoice = items.map((item) => item.bars[0]).filter((bar) => checks.bars.get(bar) === 'pitch-only')
-  return { xml, items, done: [], checks, murasChoice }
+  // How Mura first read it isn't known, so Reset bar goes back to how it was before editing
+  return { xml, items, done: [], checks, murasChoice, autoFixed: [], start: { xml, autoFixed: [] } }
 }
 
 /** The sheet to practise from: the fixed music with the bar checks saved inside. */
