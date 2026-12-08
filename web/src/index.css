@@ -1564,6 +1564,36 @@ a {
   cursor: pointer;
 }
 
+/* The practice page's Scanned / Original switch, above the music. It stays in reach
+   just under the top bar while scrolling, and only the switch itself takes taps, so
+   the music beside it can still be tapped */
+.practice-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.75rem 0 0;
+  position: sticky;
+  top: 3.75rem; /* the top bar's height */
+  z-index: 1;
+  pointer-events: none;
+}
+
+.practice-toolbar .review-switch {
+  pointer-events: auto;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+}
+
+.practice-toolbar + * .sheet {
+  margin-top: 0.75rem;
+}
+
+/* A view kept laid out (at full width) while the other shows, so switching back is
+   instant and lands where the player was */
+.view-kept {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
 .review-hint {
   color: var(--color-text-muted);
   font-size: 0.9rem;

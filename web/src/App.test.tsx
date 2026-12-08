@@ -235,6 +235,32 @@ describe('App', () => {
     })
   })
 
+  describe('original pages on the practice page', () => {
+    it('keeps a scanned sheet\'s original pages to switch to, after a refresh too', async () => {
+      const { unmount } = await renderApp()
+      const user = await openFile(new File(['%PDF'], 'Aurora.pdf'))
+      await user.click(await screen.findByRole('button', { name: 'Read the music' }))
+      await user.click(await screen.findByRole('button', { name: /start practising/i }))
+
+      await user.click(await screen.findByRole('button', { name: 'Original' }))
+      expect(screen.getByRole('img', { name: 'Page 1 of your music' })).toBeInTheDocument()
+      await waitFor(async () => expect((await loadOpenSheet())?.pages).toHaveLength(1))
+
+      unmount() // the refresh
+      render(<App />)
+
+      expect(await screen.findByRole('button', { name: 'Original' })).toBeInTheDocument()
+    })
+
+    it('has no switch for a MusicXML file', async () => {
+      await renderApp()
+      await openFile(new File(['<score-partwise/>'], 'scale.musicxml'))
+      await waitFor(() => expect(osmdMock.render).toHaveBeenCalled())
+
+      expect(screen.queryByRole('button', { name: 'Original' })).not.toBeInTheDocument()
+    })
+  })
+
   describe('remembering the open sheet', () => {
     it('brings the sheet back after a refresh', async () => {
       const { unmount } = await renderApp()

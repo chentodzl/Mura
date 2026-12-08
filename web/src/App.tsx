@@ -3,7 +3,8 @@ import { sheetFileKind } from './sheet/sheetFile'
 import { SettingsPanel } from './settings/SettingsPanel'
 import { PracticeBar } from './metronome/PracticeBar'
 import { sheetNameOf } from './recording/wav'
-import { SheetView, type SheetInfo } from './sheet/SheetView'
+import type { SheetInfo } from './sheet/SheetView'
+import { PracticeSheet } from './sheet/PracticeSheet'
 import { DEFAULT_BEATS_PER_BAR } from './sheet/beatsPerBar'
 import { ScanFlow } from './scan/ScanFlow'
 import { clearOpenSheet, loadOpenSheet, saveOpenSheet } from './storage/openSheet'
@@ -20,6 +21,8 @@ function ignoreStorageError() {}
 function App() {
   const inputRef = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
+  // A scanned sheet's original pages (photos or PDF pages), to compare on the practice page
+  const [pages, setPages] = useState<Blob[]>([])
   const [fileError, setFileError] = useState('')
   // Counts opened files, so the sheet starts fresh even when the same file is opened again
   const [openCount, setOpenCount] = useState(0)
@@ -38,7 +41,8 @@ function App() {
       .then(([sheet, saved]) => {
         if (cancelled) return
         if (sheet) {
-          setFile(sheet)
+          setFile(sheet.file)
+          setPages(sheet.pages)
           setOpenCount((count) => count + 1)
         }
         if (saved) setScan({ files: [], saved })
@@ -55,9 +59,9 @@ function App() {
   const sheetReady = useCallback(
     (sheet: SheetInfo) => {
       setBeatsPerBar(sheet.beatsPerBar)
-      if (file) saveOpenSheet(file).catch(ignoreStorageError)
+      if (file) saveOpenSheet(file, pages).catch(ignoreStorageError)
     },
-    [file],
+    [file, pages],
   )
 
   const forgetSheet = useCallback(() => {
@@ -66,13 +70,15 @@ function App() {
 
   function closeSheet() {
     setFile(null)
+    setPages([])
     setFileError('')
     forgetSheet()
   }
 
-  function openSheet(chosen: File) {
+  function openSheet(chosen: File, originals: Blob[] = []) {
     setFileError('')
     setFile(chosen)
+    setPages(originals)
     setOpenCount((count) => count + 1)
   }
 
@@ -99,10 +105,11 @@ function App() {
     setScan(null)
   }
 
-  // The scanned music opens like any MusicXML file (and is remembered the same way)
-  function scanDone(scanned: File) {
+  // The scanned music opens like any MusicXML file (and is remembered the same way),
+  // keeping its original pages
+  function scanDone(scanned: File, originals: Blob[]) {
     leaveScan()
-    openSheet(scanned)
+    openSheet(scanned, originals)
   }
 
   // No "accept" filter on purpose: iPads can grey out .musicxml files they don't recognise.
@@ -172,9 +179,10 @@ function App() {
           <main className="app-main app-main--wide">
             {errorMessage}
             {fileInput}
-            <SheetView
+            <PracticeSheet
               key={openCount}
               file={file}
+              pages={pages}
               onReady={sheetReady}
               onError={forgetSheet}
             />

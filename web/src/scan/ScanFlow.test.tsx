@@ -247,6 +247,15 @@ describe('ScanFlow: reading', () => {
     expect(xml).toContain('new-page="yes"')
   })
 
+  it('hands back the original pages too, in playing order', async () => {
+    const { user, onDone } = setup([pdf], { pagesPerFile: 2 })
+    await user.click(await screen.findByRole('button', { name: 'Read the music' }))
+    await user.click(await screen.findByRole('button', { name: 'Start practising' }))
+
+    const pages = onDone.mock.calls[0][1] as Blob[]
+    expect(await Promise.all(pages.map((page) => page.text()))).toEqual(['Aurora.pdf#1', 'Aurora.pdf#2'])
+  })
+
   it('opens the review screen to check the unsure bars, and back again', async () => {
     const scanPage = fakeScanner((label) => pageXml(label, 5)) // bar 1 too long
     const { user } = setup([photo('p.jpg')], { scanPage })

@@ -11,6 +11,7 @@ export type SavedSheet = {
   id: 'open' // only one open sheet for now; a list of saved sheets can come later
   name: string
   bytes: ArrayBuffer
+  pages?: { type: string; bytes: ArrayBuffer }[] // a scanned sheet's original pages
   savedAt: number
 }
 
