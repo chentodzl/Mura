@@ -1564,26 +1564,68 @@ a {
   cursor: pointer;
 }
 
-/* The practice page's Scanned / Original switch, above the music. It stays in reach
-   just under the top bar while scrolling, and only the switch itself takes taps, so
-   the music beside it can still be tapped */
+/* The practice page's Scanned / Original switch: a small arrow against the right
+   edge, just under the top bar, that slides the switch out sideways. It floats over
+   the music (taking no room) and stays in reach while scrolling */
 .practice-toolbar {
   display: flex;
   justify-content: flex-end;
-  padding: 0.75rem 0 0;
+  height: 0;
+  margin-right: -1.5rem; /* out to the edge, past the page's side padding */
   position: sticky;
   top: 3.75rem; /* the top bar's height */
   z-index: 1;
-  pointer-events: none;
 }
 
-.practice-toolbar .review-switch {
-  pointer-events: auto;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
-}
-
-.practice-toolbar + * .sheet {
+.view-drawer {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
   margin-top: 0.75rem;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-right: none;
+  border-radius: 10px 0 0 10px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  overflow: hidden;
+}
+
+.view-drawer-tab {
+  width: 2rem;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.view-drawer-slide {
+  max-width: 0;
+  overflow: hidden;
+  transition: max-width 0.25s ease;
+}
+
+.view-drawer.is-open .view-drawer-slide {
+  max-width: 16rem;
+}
+
+.view-drawer .review-switch {
+  margin-right: 0.6rem;
+  white-space: nowrap;
+}
+
+.view-drawer .review-switch button {
+  height: 36px;
+  font-size: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-drawer-slide {
+    transition: none;
+  }
 }
 
 /* A view kept laid out (at full width) while the other shows, so switching back is

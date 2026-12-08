@@ -242,14 +242,15 @@ describe('App', () => {
       await user.click(await screen.findByRole('button', { name: 'Read the music' }))
       await user.click(await screen.findByRole('button', { name: /start practising/i }))
 
-      await user.click(await screen.findByRole('button', { name: 'Original' }))
+      await user.click(await screen.findByRole('button', { name: 'Show Scanned or Original' }))
+      await user.click(screen.getByRole('button', { name: 'Original' }))
       expect(screen.getByRole('img', { name: 'Page 1 of your music' })).toBeInTheDocument()
       await waitFor(async () => expect((await loadOpenSheet())?.pages).toHaveLength(1))
 
       unmount() // the refresh
       render(<App />)
 
-      expect(await screen.findByRole('button', { name: 'Original' })).toBeInTheDocument()
+      expect(await screen.findByRole('button', { name: 'Show Scanned or Original' })).toBeInTheDocument()
     })
 
     it('has no switch for a MusicXML file', async () => {
@@ -257,7 +258,7 @@ describe('App', () => {
       await openFile(new File(['<score-partwise/>'], 'scale.musicxml'))
       await waitFor(() => expect(osmdMock.render).toHaveBeenCalled())
 
-      expect(screen.queryByRole('button', { name: 'Original' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Show Scanned or Original' })).not.toBeInTheDocument()
     })
   })
 
