@@ -1407,6 +1407,7 @@ a {
 /* Checking scanned music (review/ReviewScreen.tsx) */
 .header-right {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
 }
 
@@ -1912,8 +1913,28 @@ a {
 /* Export in the practice page's top bar (sheet/ExportButton.tsx): a small panel drops
    down from the bar's right edge (placed against the sticky bar, not the button, so it
    stays on screen on phones too) */
-.export .button-link.is-open {
-  text-decoration: underline;
+/* Export is a download icon, round like the settings gear, in the red of the text
+   buttons beside it */
+.export-icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem; /* big enough to hit with a finger */
+  height: 2.75rem;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-accent-strong);
+  cursor: pointer;
+}
+
+.export-icon:hover,
+.export-icon.is-open {
+  background: var(--color-accent-soft);
+}
+
+.export-icon:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
 }
 
 .export-panel {

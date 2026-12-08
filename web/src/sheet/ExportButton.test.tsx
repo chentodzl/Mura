@@ -42,6 +42,13 @@ describe('ExportButton', () => {
     return user
   }
 
+  it('is a download icon, named Export for screen readers and on hover', () => {
+    render(<ExportButton file={file} />)
+    const button = screen.getByRole('button', { name: 'Export' })
+    expect(button).toHaveTextContent('')
+    expect(button).toHaveAttribute('title', 'Export')
+  })
+
   it('saves the sheet under the name it starts with', async () => {
     const user = await openPanel()
     expect(screen.getByLabelText('File name')).toHaveValue('Aurora')
