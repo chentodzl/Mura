@@ -199,7 +199,7 @@ a {
   padding: 0.25rem 1rem;
   position: sticky; /* stays in reach while scrolling a long sheet */
   top: 0;
-  z-index: 1;
+  z-index: 2; /* above the Scanned / Original switch, so Export's panel covers it */
   background: var(--color-bg);
 }
 
