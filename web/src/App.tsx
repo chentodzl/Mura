@@ -5,6 +5,7 @@ import { PracticeBar } from './metronome/PracticeBar'
 import { sheetNameOf } from './recording/wav'
 import type { SheetInfo } from './sheet/SheetView'
 import { PracticeSheet } from './sheet/PracticeSheet'
+import { ExportButton } from './sheet/ExportButton'
 import { DEFAULT_BEATS_PER_BAR } from './sheet/beatsPerBar'
 import { ScanFlow } from './scan/ScanFlow'
 import { ReviewScreen } from './review/ReviewScreen'
@@ -198,9 +199,13 @@ function App() {
           <div className="header-right">
             {/* Only scanned music can be edited (MusicXML files come from music software) */}
             {pages.length > 0 && (
-              <button type="button" className="button-link" onClick={startEditing}>
-                Edit
-              </button>
+              <>
+                <button type="button" className="button-link" onClick={startEditing}>
+                  Edit
+                </button>
+                {/* Saves the fixed music, so the player needn't scan and fix it again */}
+                <ExportButton file={file} />
+              </>
             )}
             <button
               type="button"

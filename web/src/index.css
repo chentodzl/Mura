@@ -1908,3 +1908,91 @@ a {
   flex: 1;
   min-width: 14rem;
 }
+
+/* Export in the practice page's top bar (sheet/ExportButton.tsx): a small panel drops
+   down from the bar's right edge (placed against the sticky bar, not the button, so it
+   stays on screen on phones too) */
+.export .button-link.is-open {
+  text-decoration: underline;
+}
+
+.export-panel {
+  position: absolute;
+  top: 100%;
+  right: 1rem;
+  z-index: 3;
+  width: min(20rem, calc(100vw - 2rem));
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  text-align: left;
+  white-space: normal;
+}
+
+.export-panel .scan-note {
+  margin-bottom: 0.75rem;
+  font-size: 0.95rem;
+}
+
+.export-label {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.export-name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+  color: var(--color-text-muted);
+}
+
+.export-name input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  font: inherit;
+  color: var(--color-text);
+}
+
+.export-name input:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 1px;
+}
+
+.export-missing {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-wrong);
+}
+
+.export-panel .review-actions--end {
+  margin-top: 0.9rem;
+}
+
+/* Compact, like buttons in the other panels */
+.export-panel .button {
+  min-height: 2.75rem;
+  padding: 0.45rem 1.1rem;
+  font-size: 1rem;
+}
+
+/* "Saved …" note, just above the practice bar */
+.export-saved {
+  position: fixed;
+  left: 50%;
+  bottom: 6rem;
+  z-index: 5;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  border-radius: 10px;
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-size: 0.95rem;
+  white-space: nowrap;
+}

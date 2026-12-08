@@ -269,6 +269,7 @@ describe('App', () => {
       await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Done' }))
 
       expect(screen.getByRole('heading', { name: 'Aurora.musicxml' })).toBeInTheDocument()
+      expect(within(screen.getByRole('banner')).getByRole('button', { name: 'Export' })).toBeInTheDocument()
       expect(within(screen.getByRole('contentinfo')).getByRole('button', { name: /91/ })).toBeInTheDocument()
       // Still remembered with its pages and checking, for a refresh and the next edit
       await waitFor(async () => expect((await loadOpenSheet())?.review).toBeDefined())
@@ -288,13 +289,14 @@ describe('App', () => {
       expect(screen.getByRole('contentinfo')).toBeInTheDocument()
     })
 
-    it('has no switch or Edit for a MusicXML file', async () => {
+    it('has no switch, Edit or Export for a MusicXML file', async () => {
       await renderApp()
       await openFile(new File(['<score-partwise/>'], 'scale.musicxml'))
       await waitFor(() => expect(osmdMock.render).toHaveBeenCalled())
 
       expect(screen.queryByRole('button', { name: 'Show Scanned or Original' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument()
     })
   })
 
