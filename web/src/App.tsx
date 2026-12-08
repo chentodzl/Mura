@@ -200,8 +200,24 @@ function App() {
             {/* Only scanned music can be edited (MusicXML files come from music software) */}
             {pages.length > 0 && (
               <>
-                <button type="button" className="button-link" onClick={startEditing}>
-                  Edit
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Edit"
+                  title="Edit"
+                  onClick={startEditing}
+                >
+                  {/* A pencil */}
+                  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                    <path
+                      d="M4 20h4L18.5 9.5a2.83 2.83 0 1 0-4-4L4 16v4M13.5 6.5l4 4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
                 </button>
                 {/* Saves the fixed music, so the player needn't scan and fix it again */}
                 <ExportButton file={file} />

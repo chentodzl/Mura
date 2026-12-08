@@ -262,7 +262,10 @@ describe('App', () => {
       await user.click(await screen.findByRole('button', { name: /start practising/i }))
       await user.click(await screen.findByRole('button', { name: 'Faster' }))
 
-      await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Edit' }))
+      const edit = within(screen.getByRole('banner')).getByRole('button', { name: 'Edit' })
+      expect(edit).toHaveTextContent('') // a pencil icon, named for screen readers
+      expect(edit).toHaveAttribute('title', 'Edit')
+      await user.click(edit)
 
       expect(await screen.findByRole('heading', { name: 'Editing: Aurora' })).toBeInTheDocument()
       expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
