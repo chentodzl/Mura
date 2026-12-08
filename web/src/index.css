@@ -1910,7 +1910,7 @@ a {
   min-width: 14rem;
 }
 
-/* Icon buttons in the sheet page's top bar (Edit, Export, Open another): round like the
+/* Icon buttons in the sheet page's top bar (Close, Edit, Export, Open another): round like the
    settings gear, in the red of the text buttons beside them */
 .icon-button {
   display: grid;

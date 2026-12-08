@@ -98,7 +98,9 @@ describe('App', () => {
     const user = await openFile(new File(['<score-partwise/>'], 'scale.musicxml'))
 
     const topBar = within(screen.getByRole('banner'))
-    expect(topBar.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    const close = topBar.getByRole('button', { name: 'Close' })
+    expect(close).toHaveTextContent('') // a cross icon, named for screen readers
+    expect(close).toHaveAttribute('title', 'Close')
     expect(topBar.getByRole('heading', { name: 'scale.musicxml' })).toBeInTheDocument()
     const openAnother = topBar.getByRole('button', { name: 'Open another' })
     expect(openAnother).toHaveTextContent('') // a folder icon, named for screen readers

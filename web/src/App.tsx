@@ -189,8 +189,24 @@ function App() {
         <header className="app-header sheet-header">
           <div className="header-left">
             <SettingsPanel />
-            <button type="button" className="button-link" onClick={closeSheet}>
-              <span aria-hidden="true">←</span> Close
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Close"
+              title="Close"
+              onClick={closeSheet}
+            >
+              {/* A cross */}
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <path
+                  d="M18 6 6 18M6 6l12 12"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </button>
           </div>
           <h1 className="file-name" title={file.name}>
