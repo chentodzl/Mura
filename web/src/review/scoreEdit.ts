@@ -97,6 +97,29 @@ export function clefBottomLine(sign: string, line: number): number {
   return reference - 2 * (line - 1)
 }
 
+/** The clef in force at a note (on its own staff), from this bar or an earlier one. */
+function clefAt(note: Element): { sign: string; line: number; octaveChange: number } {
+  const staff = childText(note, 'staff') ?? '1'
+  for (let measure: Element | null = note.parentElement; measure; measure = measure.previousElementSibling) {
+    if (measure.tagName !== 'measure') continue
+    const clefs = Array.from(measure.getElementsByTagName('clef')).filter(
+      (clef) =>
+        (clef.getAttribute('number') ?? '1') === staff &&
+        // In the note's own bar, only a clef before the note counts
+        (measure !== note.parentElement || clef.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING),
+    )
+    const clef = clefs[clefs.length - 1]
+    if (clef) {
+      return {
+        sign: childText(clef, 'sign') ?? 'G',
+        line: Number(childText(clef, 'line') ?? 2),
+        octaveChange: Number(childText(clef, 'clef-octave-change') ?? 0),
+      }
+    }
+  }
+  return { sign: 'G', line: 2, octaveChange: 0 }
+}
+
 /** Moves a note by whole steps (lines and spaces), keeping it on the right octave. */
 function shiftPitch(pitch: Element, steps: number) {
   const step = childText(pitch, 'step') ?? 'C'
@@ -645,6 +668,19 @@ export function swapRest(doc: Document, ref: NoteRef) {
     }
     beamsOf(note).forEach((beam) => beam.remove())
     if (group.length > 1) regroup(group.filter((n) => n !== note))
+    // A rest under a beam would be drawn level with the notes beside it (low down for
+    // low notes), so it's pinned to the staff's middle line, where rests usually sit
+    const at = group.indexOf(note)
+    if (at > 0 && at < group.length - 1) {
+      const clef = clefAt(note)
+      const middle = clefBottomLine(clef.sign, clef.line) + 4 + 7 * clef.octaveChange
+      const rest = children(note, 'rest')[0]
+      for (const [tag, value] of [['display-step', STEPS[middle % 7]], ['display-octave', String(Math.floor(middle / 7))]]) {
+        const element = doc.createElement(tag)
+        element.textContent = value
+        rest.appendChild(element)
+      }
+    }
     return
   }
   const rest = children(note, 'rest')[0]

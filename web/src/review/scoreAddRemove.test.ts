@@ -125,6 +125,34 @@ describe('swapRest', () => {
     expect(notes(doc).map(beams)).toEqual([['1:begin'], ['1:end'], [], []])
   })
 
+  // Where a rest is pinned on the staff (empty when the drawing places it itself)
+  const restSpot = (doc: Document, index: number) => {
+    const rest = notes(doc)[index].getElementsByTagName('rest')[0]
+    return ['display-step', 'display-octave'].map((tag) => rest.getElementsByTagName(tag)[0]?.textContent).join('')
+  }
+
+  it('pins a rest left under a beam to the middle line, not level with the notes beside it', () => {
+    const doc = bar(n('C', 4, 'eighth', ['begin']) + n('E', 4, 'eighth', ['continue']) + n('G', 4, 'eighth', ['end']) + n('A', 4, 'eighth'))
+    swapRest(doc, ref(1))
+    expect(notes(doc).map(beams)).toEqual([['1:begin'], [], ['1:end'], []])
+    expect(restSpot(doc, 1)).toBe('B4')
+  })
+
+  it('finds the middle line from the clef in force, from an earlier bar too', () => {
+    const doc = parseScore(
+      `<score-partwise><part-list/><part id="P1"><measure number="1"><attributes><divisions>8</divisions><clef><sign>F</sign><line>4</line></clef></attributes>${n('C', 16, 'half')}</measure>` +
+        `<measure number="2">${n('C', 4, 'eighth', ['begin']) + n('E', 4, 'eighth', ['continue']) + n('G', 4, 'eighth', ['end'])}</measure></part></score-partwise>`,
+    )
+    swapRest(doc, { part: 0, bar: 2, index: 1 })
+    expect(restSpot(doc, 2)).toBe('D3')
+  })
+
+  it('leaves a rest outside the beam to sit where rests usually do', () => {
+    const doc = bar(n('C', 4, 'eighth', ['begin']) + n('E', 4, 'eighth', ['continue']) + n('G', 4, 'eighth', ['end']) + n('A', 4, 'eighth'))
+    swapRest(doc, ref(2))
+    expect(restSpot(doc, 2)).toBe('')
+  })
+
   it('turns a rest into a note at the pitch of the note before it', () => {
     const doc = bar(n('F', 8, 'quarter') + rest(8, 'quarter'))
     swapRest(doc, ref(1))
