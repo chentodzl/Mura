@@ -30,5 +30,6 @@ coverage/
 /*.mscz
 /*.pdf
 
-# Test sheets from friends stay local (often copyrighted)
+# Test sheets and recordings from friends stay local (often copyrighted)
 /music sheet testing/
+/tenor sax testing/
